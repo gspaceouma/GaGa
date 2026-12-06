@@ -1,0 +1,129 @@
+name: GaGa Play package ownership verification
+
+# Run manually only after installing all five repository Actions secrets.
+# The code ref is pinned to an already-validated GaGa 2.8.19 commit.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verification-apk:
+    name: Build ownership proof APK (not a production release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout approved GaGa 2.8.19 source
+        uses: actions/checkout@v4
+        with:
+          ref: b9ea1c13287346a1e92734801106be2c566c09c0
+          persist-credentials: false
+
+      - name: Require verification code and existing signing key
+        shell: bash
+        env:
+          ADI_SNIPPET: ${{ secrets.GAGA_ADI_REGISTRATION_SNIPPET }}
+          KEYSTORE_BASE64: ${{ secrets.GAGA_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.GAGA_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GAGA_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.GAGA_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for field in ADI_SNIPPET KEYSTORE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!field:-}" ]; then
+              echo "Missing a required GitHub Actions secret: $field" >&2
+              exit 1
+            fi
+          done
+          # Never echo the unique account verification code into an Actions log.
+          umask 077
+          mkdir -p android-native/app/src/main/assets
+          printf '%s' "$ADI_SNIPPET" > android-native/app/src/main/assets/adi-registration.properties
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("android-native/app/src/main/assets/adi-registration.properties")
+          value=p.read_bytes()
+          assert 8 <= len(value) <= 2048, "Verification code has unexpected length"
+          assert b"\r" not in value and b"\n" not in value, "Copy the exact one-line Google snippet"
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Prepare public Android client configuration
+        run: |
+          python3 android-native/ci/prepare.py
+          python3 android-native/ci/verify_firebase_release_config.py
+
+      - name: Build verification APK without any signing secrets in Gradle
+        working-directory: android-native
+        run: |
+          gradle --no-daemon --max-workers=2 \
+            '-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=2048m -Dfile.encoding=UTF-8' \
+            -Pksp.incremental=false :app:assembleRelease
+
+      - name: Sign, verify certificate, package name and embedded code
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GAGA_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.GAGA_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GAGA_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.GAGA_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keyfile="${RUNNER_TEMP}/gaga-play-verification.jks"
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keyfile"
+          expected="$(python3 -c 'import json; print(json.load(open("android-native/ci/release-signing-public.json"))["sha256"])')"
+          actual="$(keytool -exportcert -keystore "$keyfile" -storepass:env STORE_PASSWORD -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)"
+          if [ "$actual" != "$expected" ]; then
+            echo "Keystore certificate does not match the SHA-256 entered into Google Play." >&2
+            exit 1
+          fi
+          input=android-native/app/build/outputs/apk/release/app-release-unsigned.apk
+          test -f "$input"
+          mkdir -p verification-output
+          aligned="${RUNNER_TEMP}/aligned-verification.apk"
+          signed=verification-output/GaGa-ADI-Ownership-Verification.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f 4 "$input" "$aligned"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out "$signed" "$aligned"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$signed"
+          export ADI_APK="$signed" EXPECTED_CERT="$expected"
+          python3 - <<'PY'
+          import os, subprocess, zipfile, pathlib, re
+          signed = os.environ["ADI_APK"]
+          sdk = pathlib.Path(os.environ["ANDROID_HOME"])/"build-tools"/"35.0.0"
+          raw = subprocess.check_output([str(sdk/"apksigner"),"verify","--print-certs",signed],text=True)
+          matched = re.search(r"Signer #1 certificate SHA-256 digest:\s*([a-fA-F0-9]{64})",raw)
+          assert matched and matched.group(1).lower()==os.environ["EXPECTED_CERT"], "Signing identity mismatch"
+          pkg = subprocess.check_output([str(sdk/"aapt"),"dump","badging",signed],text=True)
+          assert "package: name='gagachat.app'" in pkg, "Android package mismatch"
+          expected = pathlib.Path("android-native/app/src/main/assets/adi-registration.properties").read_bytes()
+          with zipfile.ZipFile(signed) as archive:
+              assert archive.read("assets/adi-registration.properties") == expected, "Embedded Google verification code is missing or changed"
+          print("Package, pinned SHA-256 signing certificate and embedded verification code: VERIFIED")
+          PY
+          (cd verification-output && sha256sum *.apk > SHA256SUMS.txt)
+          # The snippet remains in the one-time signed APK, not any source artifact.
+          rm -f android-native/app/src/main/assets/adi-registration.properties
+
+      - name: Download-only verification APK (do NOT upload to Play release track)
+        uses: actions/upload-artifact@v4
+        with:
+          name: GaGa-Play-Package-Ownership-Verification
+          path: verification-output/
+          if-no-files-found: error
+          retention-days: 1

@@ -1,0 +1,6 @@
+APK and AAB SHA-256 signing certificate validated against pinned identity.
+package=gagachat.app
+versionCode=88
+versionName=2.9.5
+certificate_sha256=c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91
+Not Play Console-approved or real-device tested. Manual release approval required.

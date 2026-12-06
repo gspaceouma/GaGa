@@ -1,0 +1,73 @@
+# GaGa Chat — native Android app (.gitignore)
+
+# ---- Gradle / Android build output ----
+.gradle/
+build/
+*/build/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+release/
+debug/
+
+# ---- Local configuration & secrets (never commit) ----
+local.properties
+local.properties.bak
+google-services.json
+# Firebase Admin service-account credentials are NEVER Android client configuration
+*firebase-adminsdk*.json
+*service-account*.json
+*service_account*.json
+firebase-admin.json
+GoogleService-Info.plist
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.local
+.env.*.local
+secrets.properties
+
+# ---- IDE / editor ----
+.idea/
+.vscode/
+*.iml
+*.hprof
+.DS_Store
+*.swp
+
+# ---- Logs ----
+*.log
+logs/
+npm-debug.log*
+
+# ---- Supabase CLI local state ----
+supabase/.temp/
+supabase/.branches/
+supabase/.env.keys
+
+# ---- OS / misc ----
+Thumbs.db
+*.orig
+*.rej
+__pycache__/
+*.pyc
+
+# ---- Generated preview bundle (relative-path copy for S3 preview) ----
+hosting-preview/
+
+# Firebase CLI deploy cache
+.firebase/
+
+# Private signing/export files and deobfuscation data
+*.p12
+*.pfx
+*.key
+*private-key*.pem
+mapping.txt

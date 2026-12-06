@@ -1,0 +1,59 @@
+GaGa 2.9.2 (versionCode 85) — update compatibility
+==================================================
+
+Package            : gagachat.app
+Version name       : 2.9.2
+Version code       : 85  (previous public release: 2.9.1 / versionCode 83)
+minSdkVersion      : 26 (Android 8.0)
+targetSdkVersion   : 36 (Android 16)
+compileSdkVersion  : 36
+ABIs               : arm64-v8a, armeabi-v7a
+Signature schemes  : APK Signature Scheme v2 + v3 (v1 omitted — not required at minSdk 26)
+
+Signing identity (current — rotated 2026-12-04)
+----------------------------------------------
+Alias              : gaga-release
+Subject            : CN=GaGa Chat, OU=Mobile, O=GaGa, L=Khartoum, C=SD
+Key algorithm      : RSA 4096
+SHA-256            : c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91
+SHA-1              : 306feb31ad3da8f8dcb10ed148441a87c1ac7c7b
+Source             : android-native/ci/release-signing-public.json (pinned)
+
+Play App Signing identity (unchanged)
+-------------------------------------
+Alias              : managed by Google
+Subject            : CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, C=US
+Key algorithm      : RSA 4096
+SHA-256            : E1:7E:C9:98:1D:7F:E8:84:06:EC:9B:98:CD:B0:28:AF:5B:45:15:AC:DC:59:02:D8:1A:0D:67:B9:50:F3:CC:31
+SHA-1              : B5:FD:2C:33:75:22:77:63:56:DD:15:E3:E5:C1:95:A3:15:08:C0:ED
+Source             : Play Console certificate export, deployment_cert.der
+Note               : This is the certificate Google uses to sign the APKs actually
+                     delivered to users. It is NOT the key that signed the AAB.
+
+WHAT THIS MEANS — READ BEFORE UPLOADING
+---------------------------------------
+1. The upload key is UNCHANGED from 2.9.1 (rotated 2026-12-04). 2.9.2 is signed
+   with the same key, so no signature migration is involved in this release.
+   Retired identities are recorded in android-native/ci/signing-identities.json.
+
+2. Play installs are unaffected. Play App Signing is enabled, so Play continues
+   to deliver builds signed with its managed deployment certificate
+   (E1:7E:C9:98...) and users upgrade in place.
+
+3. Direct-download APK (website) installs:
+   - The website APK is signed with the current upload key (c8c02d08...), not the
+     Play app signing key.
+   - 2.9.1 -> 2.9.2 is an in-place upgrade: both are signed with c8c02d08..., so
+     Android installs the update over the existing app and keeps local data.
+   - Users still on a 2.9.0 website APK (previous upload key) must uninstall once;
+     Android refuses a signature change and reports "App not installed".
+   - All active fingerprints are served in /.well-known/assetlinks.json, so App
+     Links keep working for every install path.
+
+4. Google Sign-In — register BOTH SHA-1s:
+   - B5:FD:2C:33:75:22:77:63:56:DD:15:E3:E5:C1:95:A3:15:08:C0:ED
+     (Play App Signing key) — required for Play-installed builds.
+   - 306FEB31AD3DA8F8DCB10ED148441A87C1AC7C7B
+     (current upload key) — required for APKs sideloaded from gagachat.app.
+
+5. versionCode 85 is used for the first time here.

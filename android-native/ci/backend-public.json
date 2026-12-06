@@ -1,0 +1,26 @@
+{
+  "SUPABASE_URL": "https://fcjgbbmfqdkucfpqjxae.supabase.co",
+  "SUPABASE_ANON_KEY": "sb_publishable__A7rrB7-EmNnt9b_GSDaNQ_SAhSrJmv",
+  "firebase": {
+    "google_app_id": "1:685284450078:android:5c09355b760faa9fa5730f",
+    "google_api_key": "AIzaSyAUiTgnC9jP4hNUwOzvWB5iGa6SyAlSoVI",
+    "project_id": "oumaga-chat-app",
+    "gcm_defaultSenderId": "685284450078",
+    "google_storage_bucket": "oumaga-chat-app.firebasestorage.app",
+    "firebase_database_url": "",
+    "oauth_client_id": "",
+    "android_oauth_clients": [],
+    "pending_android_oauth_clients": []
+  },
+  "SUPABASE_REALTIME_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZjamdiYm1mcWRrdWNmcHFqeGFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcyNTYyOTAsImV4cCI6MjEwMjgzMjI5MH0.aB0eNNa9O8Kzg6dXJoF-ccJhXzz0t0bRchO6j6rupMs",
+  "firebase_capabilities": {
+    "plan": "spark",
+    "fcm": true,
+    "crashlytics": true,
+    "firestore_mirror": false,
+    "realtime_database": false,
+    "firebase_auth": false,
+    "google_sign_in": false
+  },
+  "firebase_hosting_project": "oumaga-chat-app"
+}

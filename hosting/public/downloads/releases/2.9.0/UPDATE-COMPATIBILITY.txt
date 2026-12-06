@@ -1,0 +1,91 @@
+GaGa 2.9.0 (versionCode 82) — update compatibility
+==================================================
+
+Package            : gagachat.app
+Version name       : 2.9.0
+Version code       : 82  (previous public release: 2.8.20 / versionCode 75)
+minSdkVersion      : 26 (Android 8.0)
+targetSdkVersion   : 36 (Android 16)
+compileSdkVersion  : 36
+ABIs               : arm64-v8a, armeabi-v7a
+Signature schemes  : APK Signature Scheme v2 + v3 (v1 omitted — not required at minSdk 26)
+
+Signing identity (NEW — rotated 2026-12-03)
+-------------------------------------------
+Alias              : gaga-release
+Subject            : CN=GaGa Chat, OU=Mobile, O=GaGa, L=Khartoum, C=SD
+Key algorithm      : RSA 4096
+SHA-256            : 89:19:44:84:E9:93:21:40:24:C8:6A:F4:22:C9:71:53:AB:C4:75:D7:68:B8:1C:11:B1:E2:FF:CA:CA:01:5B:40
+SHA-1              : FE:C7:D8:1D:74:38:AB:E6:3D:A2:B3:70:3B:70:AA:59:22:0B:95:61
+Validity           : 2026-12-03 -> 2054-04-20
+
+Play App Signing identity (added 2026-12-03, after upload-key reset)
+--------------------------------------------------------------------
+Alias              : managed by Google
+Subject            : CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, C=US
+Key algorithm      : RSA 4096
+SHA-256            : E1:7E:C9:98:1D:7F:E8:84:06:EC:9B:98:CD:B0:28:AF:5B:45:15:AC:DC:59:02:D8:1A:0D:67:B9:50:F3:CC:31
+SHA-1              : B5:FD:2C:33:75:22:77:63:56:DD:15:E3:E5:C1:95:A3:15:08:C0:ED
+Validity           : 2026-12-03 -> 2056-12-03
+Source             : Play Console certificate export, deployment_cert.der
+Note               : This is the certificate Google uses to sign the APKs actually
+                     delivered to users. It is NOT the key that signed the AAB.
+
+Play Console assetlinks snippet fingerprint (also served)
+---------------------------------------------------------
+SHA-256            : 21:B8:D9:BF:E9:E6:D7:D2:E3:BA:3F:74:3C:5A:CF:D4:1E:E5:4E:A4:90:CF:12:07:34:31:1F:5B:04:B5:92:55
+
+Play hybrid signing certificates (also served)
+----------------------------------------------
+Classical (RSA-4096) : 12:C1:85:AA:4C:D5:EF:95:1E:91:B9:32:7C:3F:65:09:39:E7:F7:8F:FB:77:9B:00:2E:18:C1:B3:4A:18:FC:C5
+Post-quantum (ML-DSA-65) : EE:D4:1E:9D:EB:C6:8B:F2:FE:ED:C1:D3:B9:D7:4E:E1:DC:10:16:BD:79:0D:5E:C2:9D:B0:3F:38:9E:92:B6:C9
+
+Firebase App Distribution identity (RETIRED 2026-12-03)
+------------------------------------------------------
+SHA-256            : D8:C4:C3:EE:2A:9D:A5:31:7B:91:9A:88:F4:E4:4B:1F:9B:BD:88:60:F7:21:87:6C:8B:B6:30:56:37:1B:DD:B8
+SHA-1              : 10:DE:83:96:6C:5E:2B:CD:E5:D8:5A:EC:2B:EC:2F:80:42:20:5C:B4
+Status             : removed from assetlinks.json. The App Distribution AAB was
+                     withdrawn so that Play is the only distribution channel with
+                     its own signing identity. Any device still holding an
+                     App Distribution build must uninstall it before installing
+                     a Play build (signature change).
+
+Previous signing identity (retired)
+-----------------------------------
+SHA-256            : DD:6B:6F:16:61:00:E0:DB:29:A3:F5:8A:F7:43:9F:50:65:C0:14:86:32:D7:8C:A5:CD:1D:1A:58:5A:19:AF:13
+SHA-1              : CD:2F:9D:E5:F1:93:2C:83:6D:79:57:37:26:E1:03:3D:E4:4B:ED:F9
+Used by            : 2.8.20 / versionCode 75 and everything before it
+
+WHAT THIS MEANS — READ BEFORE UPLOADING
+---------------------------------------
+1. RESOLVED 2026-12-03: the upload-key reset was requested and upload_certificate.pem
+   was accepted by Play Console. Play will now accept GaGa-2.9.0-release.aab.
+   Play re-signs the AAB with its own app signing key (E1:7E:C9:98... above), so
+   the certificate users' devices see is NOT the one in this AAB.
+
+2. Direct-download APK (website) installs:
+   - The website APK is signed with the UPLOAD key (89:19:44:84...), not the Play
+     app signing key. Play-delivered builds are signed with E1:7E:C9:98...
+   - Consequence: a user who installed from gagachat.app CANNOT update from Play,
+     and a Play user cannot install the website APK over the Play build. Android
+     refuses a signature change and reports "App not installed". They must
+     uninstall the old build first, which deletes local app data.
+   - Users on 2.8.20 (old key DD:6B:6F:16...) also cannot install 2.9.0 over it.
+   - Fresh installs are unaffected.
+   - All of the above fingerprints are served in /.well-known/assetlinks.json, so
+     App Links keep working for every install path.
+
+3. Google Sign-In — register BOTH SHA-1s:
+   - B5:FD:2C:33:75:22:77:63:56:DD:15:E3:E5:C1:95:A3:15:08:C0:ED
+     (Play App Signing key) — required for Play-installed builds.
+   - FE:C7:D8:1D:74:38:AB:E6:3D:A2:B3:70:3B:70:AA:59:22:0B:95:61
+     (upload key) — required for APKs sideloaded from gagachat.app.
+   - 10:DE:83:96:6C:5E:2B:CD:E5:D8:5A:EC:2B:EC:2F:80:42:20:5C:B4
+     (App Distribution) — now unused; safe to delete in the Firebase console.
+   Both new hashes are recorded in ci/backend-public.json under
+   firebase.pending_android_oauth_clients until you download the refreshed
+   google-services.json and run ci/sync_firebase_clients.py on it.
+   - The old SHA-1 (cd2f9de5...) stays registered so 2.8.x keeps working.
+
+4. versionCode 82 is used for the first time here. If you already uploaded a
+   versionCode 82 build, bump to 83 before uploading.

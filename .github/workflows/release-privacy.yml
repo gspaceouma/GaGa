@@ -1,0 +1,18 @@
+name: Release privacy checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test credential and public-artifact protections
+        run: python3 -m unittest discover -s android-native/ci -p 'test_release_privacy.py' -v
+      - name: Check Firebase download registry and future release targets
+        run: python3 -m unittest discover -s hosting/tests -p 'test_release_*.py' -v
+      - name: Scan tracked source for private credentials
+        run: python3 android-native/ci/verify_release_privacy.py

@@ -1,0 +1,78 @@
+name: Validate GaGa release candidate
+on:
+  push:
+    branches: [codex/private-release-76, codex/group-chat-controls]
+    paths:
+      - "android-native/**"
+      - ".github/workflows/validate-groups.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Check credentials and configure public identifiers
+        run: |
+          python3 android-native/ci/verify_release_privacy.py
+          python3 android-native/ci/prepare.py
+      - name: Compile group UI and run model and call tests
+        run: |
+          gradle -p android-native --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8 -XX:+UseG1GC" \
+            :feature:groups:compileReleaseKotlin :feature:chat:compileReleaseKotlin :core:model:test :feature:calls:testReleaseUnitTest
+          gradle -p android-native --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8 -XX:+UseG1GC" \
+            :core:data:testDebugUnitTest --tests app.gagachat.core.data.repository.ConversationSettingsTest --tests app.gagachat.core.data.repository.ContactCardRoundTripTest
+          gradle -p android-native --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8 -XX:+UseG1GC" \
+            :core:ui:testDebugUnitTest :feature:chat:testDebugUnitTest :feature:auth:testDebugUnitTest
+      - name: Build complete app without release signing credentials
+        run: |
+          gradle -p android-native --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8 -XX:+UseG1GC" :app:assembleDebug
+      - name: Verify contact-card database upgrade
+        run: python3 android-native/ci/test_contact_card_migration.py --print-schema
+      - name: Summarize test results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, xml.etree.ElementTree as ET
+          roots = [pathlib.Path('android-native/core/model/build/test-results'), pathlib.Path('android-native/feature/calls/build/test-results'), pathlib.Path('android-native/core/data/build/test-results'), pathlib.Path('android-native/core/ui/build/test-results'), pathlib.Path('android-native/feature/chat/build/test-results'), pathlib.Path('android-native/feature/auth/build/test-results')]
+          totals = dict(tests=0, failures=0, errors=0, skipped=0)
+          reports = 0
+          for root in roots:
+              for path in root.rglob('TEST-*.xml'):
+                  suite = ET.parse(path).getroot()
+                  reports += 1
+                  for key in totals:
+                      totals[key] += int(suite.get(key, '0'))
+          print(f'Test totals: {totals}')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('### GaGa candidate test results\n\n')
+              summary.write(f'Reports: {reports}; tests: {totals["tests"]}; failures: {totals["failures"]}; errors: {totals["errors"]}; skipped: {totals["skipped"]}.\n')
+          PY
+      - name: Preserve test reports
+        # Optional diagnostics must not mask the actual compile/test result when storage is full.
+        continue-on-error: true
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GaGa-group-validation-reports
+          path: |
+            android-native/core/model/build/reports/tests/
+            android-native/feature/calls/build/reports/tests/
+            android-native/core/data/build/reports/tests/
+            android-native/core/ui/build/reports/tests/
+            android-native/feature/chat/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 7

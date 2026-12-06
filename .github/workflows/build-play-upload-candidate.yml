@@ -1,0 +1,196 @@
+name: Build GaGa candidate with new Play upload key
+
+# Manual candidate build only. This workflow never uploads to Google Play or publishes APKs.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read current version and pinned signing identities
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          gradle = pathlib.Path("android-native/app/build.gradle.kts").read_text()
+          version = re.search(r'versionName\s*=\s*"([0-9.]+)"', gradle).group(1)
+          code = re.search(r'versionCode\s*=\s*(\d+)', gradle).group(1)
+          registry = json.loads(pathlib.Path("android-native/ci/signing-identities.json").read_text())
+          release = registry["channels"][registry["active_channel"]]
+          upload = registry["channels"]["play_upload_pending"]
+          assert release["status"] == "verified"
+          assert upload["status"] == "pending"
+          for alias in (release["alias"], upload["alias"]):
+              assert re.fullmatch(r"[A-Za-z0-9._-]+", alias), "Malformed pinned key alias"
+          values = {
+              "GAGA_VERSION": version,
+              "GAGA_VERSION_CODE": code,
+              "GAGA_RELEASE_ALIAS": release["alias"],
+              "GAGA_RELEASE_SHA256": release["sha256"],
+              "GAGA_PLAY_UPLOAD_ALIAS": upload["alias"],
+              "GAGA_PLAY_UPLOAD_SHA256": upload["sha256"],
+          }
+          with open(os.environ["GITHUB_ENV"], "a") as output:
+              for key, value in values.items():
+                  output.write(f"{key}={value}\n")
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Check tracked source for credentials and configure public backend
+        run: |
+          python3 android-native/ci/verify_release_privacy.py
+          python3 android-native/ci/prepare.py
+
+      - name: Restore existing direct-APK key and verify its production identity
+        env:
+          GAGA_RELEASE_KEYSTORE_BASE64: ${{ secrets.GAGA_RELEASE_KEYSTORE_BASE64 }}
+          GAGA_RELEASE_STORE_PASSWORD: ${{ secrets.GAGA_RELEASE_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GAGA_RELEASE_KEYSTORE_BASE64"
+          test -n "$GAGA_RELEASE_STORE_PASSWORD"
+          install -d -m 700 "$RUNNER_TEMP/gaga-signing"
+          keyfile="$RUNNER_TEMP/gaga-signing/direct-production.jks"
+          printf '%s' "$GAGA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keyfile"
+          chmod 600 "$keyfile"
+          actual="$(keytool -list -v -keystore "$keyfile" -alias "$GAGA_RELEASE_ALIAS" \
+            -storepass:env GAGA_RELEASE_STORE_PASSWORD \
+            | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
+          expected="$GAGA_RELEASE_SHA256"
+          if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
+            echo "::error::Direct APK key does not match the verified production identity."
+            exit 1
+          fi
+          {
+            echo "GAGA_RELEASE_STORE_FILE=$keyfile"
+            echo "GAGA_RELEASE_KEY_ALIAS=$GAGA_RELEASE_ALIAS"
+          } >> "$GITHUB_ENV"
+          echo "Existing direct-download APK signing identity verified."
+
+      - name: Run release tests and build APK with existing production key
+        env:
+          GAGA_RELEASE_STORE_PASSWORD: ${{ secrets.GAGA_RELEASE_STORE_PASSWORD }}
+          GAGA_RELEASE_KEY_PASSWORD: ${{ secrets.GAGA_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$GAGA_RELEASE_KEY_PASSWORD"
+          gradle -p android-native --no-daemon --max-workers=2 \
+            '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8 -XX:+UseG1GC' \
+            :core:model:test :feature:calls:testReleaseUnitTest :app:assembleRelease
+          mkdir -p "$RUNNER_TEMP/gaga-output"
+          cp android-native/app/build/outputs/apk/release/app-release.apk \
+            "$RUNNER_TEMP/gaga-output/GaGa-${GAGA_VERSION}-release.apk"
+
+      - name: Restore new Play upload key and verify its public certificate
+        env:
+          GAGA_PLAY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.GAGA_PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          GAGA_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.GAGA_PLAY_UPLOAD_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$GAGA_PLAY_UPLOAD_KEYSTORE_BASE64" ] || [ -z "$GAGA_PLAY_UPLOAD_STORE_PASSWORD" ]; then
+            echo "::error::Add GAGA_PLAY_UPLOAD_KEYSTORE_BASE64 and GAGA_PLAY_UPLOAD_STORE_PASSWORD repository secrets before running this workflow."
+            exit 1
+          fi
+          keyfile="$RUNNER_TEMP/gaga-signing/play-upload.jks"
+          printf '%s' "$GAGA_PLAY_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$keyfile"
+          chmod 600 "$keyfile"
+          actual="$(keytool -list -v -keystore "$keyfile" -alias "$GAGA_PLAY_UPLOAD_ALIAS" \
+            -storepass:env GAGA_PLAY_UPLOAD_STORE_PASSWORD \
+            | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
+          expected="$GAGA_PLAY_UPLOAD_SHA256"
+          if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
+            echo "::error::New Play upload keystore fingerprint does not match the certificate generated for GaGa."
+            exit 1
+          fi
+          {
+            echo "GAGA_RELEASE_STORE_FILE=$keyfile"
+            echo "GAGA_RELEASE_KEY_ALIAS=$GAGA_PLAY_UPLOAD_ALIAS"
+            echo "GAGA_RELEASE_STORE_PASSWORD=$GAGA_PLAY_UPLOAD_STORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "New Play upload certificate verified."
+
+      - name: Build AAB with the new Play upload key
+        env:
+          GAGA_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.GAGA_PLAY_UPLOAD_KEY_PASSWORD }}
+          GAGA_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.GAGA_PLAY_UPLOAD_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$GAGA_PLAY_UPLOAD_KEY_PASSWORD"
+          export GAGA_RELEASE_KEY_PASSWORD="$GAGA_PLAY_UPLOAD_KEY_PASSWORD"
+          export GAGA_RELEASE_STORE_PASSWORD="$GAGA_PLAY_UPLOAD_STORE_PASSWORD"
+          gradle -p android-native --no-daemon --max-workers=2 \
+            '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8 -XX:+UseG1GC' \
+            :app:bundleRelease
+
+      - name: Verify APK and AAB signatures, package, version and hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, shutil, subprocess
+          root=pathlib.Path("android-native")
+          out=pathlib.Path("signed-play-candidate")
+          out.mkdir(exist_ok=True)
+          gradle=(root/"app/build.gradle.kts").read_text()
+          version=re.search(r'versionName\s*=\s*"([0-9.]+)"', gradle).group(1)
+          code=re.search(r'versionCode\s*=\s*(\d+)', gradle).group(1)
+          apk=pathlib.Path(os.environ["RUNNER_TEMP"])/f"gaga-output/GaGa-{version}-release.apk"
+          aab=root/"app/build/outputs/bundle/release/app-release.aab"
+          assert apk.is_file() and aab.is_file(), "Expected APK or AAB is missing"
+          tools=pathlib.Path(os.environ["ANDROID_HOME"])/"build-tools"/"35.0.0"
+          direct=json.loads((root/"ci/release-signing-public.json").read_text())["sha256"]
+          upload=os.environ["GAGA_PLAY_UPLOAD_SHA256"]
+          rep=subprocess.check_output([str(tools/"apksigner"),"verify","--verbose","--print-certs",str(apk)],text=True)
+          m=re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]+)",rep)
+          assert m and m.group(1)==direct, "Direct APK certificate mismatch"
+          cert=subprocess.check_output(["keytool","-printcert","-jarfile",str(aab)],text=True)
+          m=re.search(r"SHA256: ([0-9A-F:]+)",cert)
+          assert m and m.group(1).replace(":","").lower()==upload, "Play AAB upload certificate mismatch"
+          subprocess.run(["jarsigner","-verify",str(aab)],check=True,stdout=subprocess.DEVNULL)
+          info=subprocess.check_output([str(tools/"aapt"),"dump","badging",str(apk)],text=True)
+          assert "name='gagachat.app'" in info and f"versionCode='{code}'" in info and f"versionName='{version}'" in info, "APK package/version mismatch"
+          for src in (apk,aab):
+              shutil.copyfile(src,out/f"GaGa-{version}-release.{src.suffix.lstrip('.')}")
+          entries=[]
+          for p in sorted(out.glob(f"GaGa-{version}-release.*")):
+              entries.append(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}")
+          (out/"SHA256SUMS.txt").write_text("\n".join(entries)+"\n")
+          (out/"signature-verification.txt").write_text(
+              f"package=gagachat.app\nversionName={version}\nversionCode={code}\n"
+              f"direct_apk_sha256={direct}\nplay_aab_upload_sha256={upload}\n"
+              "APK uses the existing verified direct-download key. AAB uses the new Play upload key.\n"
+              "Not uploaded to Play Console; approval and manual device testing remain required.\n")
+          print(f"Verified GaGa {version} ({code}): direct APK and new-key Play AAB.")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GaGa-${{ env.GAGA_VERSION }}-new-play-upload-key-candidate
+          path: signed-play-candidate/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove signing material from runner
+        if: always()
+        shell: bash
+        run: |
+          if [ -d "$RUNNER_TEMP/gaga-signing" ]; then
+            rm -rf "$RUNNER_TEMP/gaga-signing"
+          fi

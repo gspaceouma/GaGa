@@ -1,0 +1,179 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "database": {
+    "rules": "database.rules.json"
+  },
+  "hosting": {
+    "site": "oumaga-chat-app",
+    "public": "hosting/public",
+    "ignore": [
+      "firebase.json",
+      "**/node_modules/**"
+    ],
+    "cleanUrls": true,
+    "headers": [
+      {
+        "source": "/downloads/releases/**/*.apk",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/vnd.android.package-archive"
+          },
+          {
+            "key": "Content-Disposition",
+            "value": "attachment"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300"
+          }
+        ]
+      },
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(png|jpg|jpeg|svg|webp|ico|css|js)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=604800"
+          }
+        ]
+      },
+      {
+        "source": "/app-updates/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store, max-age=0"
+          }
+        ]
+      },
+      {
+        "source": "/downloads/gaga-latest*",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store, max-age=0"
+          }
+        ]
+      },
+      {
+        "source": "/downloads/SHA256SUMS.txt",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store, max-age=0"
+          }
+        ]
+      },
+      {
+        "source": "/download",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store, max-age=0"
+          }
+        ]
+      },
+      {
+        "source": "/download.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store, max-age=0"
+          }
+        ]
+      },
+      {
+        "source": "/index.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, max-age=0"
+          }
+        ]
+      },
+      {
+        "source": "/",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, max-age=0"
+          }
+        ]
+      }
+    ],
+    "redirects": [
+      {
+        "source": "/downloads/gaga-latest.apk",
+        "destination": "https://github.com/omarouma/GaGa/releases/download/android-2.9.5/GaGa-2.9.5-release.apk",
+        "type": 302
+      },
+      {
+        "source": "/downloads/gaga-latest-consolidated.apk",
+        "destination": "https://github.com/omarouma/GaGa/releases/download/android-2.9.5/GaGa-2.9.5-release.apk",
+        "type": 302
+      },
+      {
+        "source": "/downloads/releases/2.9.2/GaGa-2.9.2-release.apk",
+        "destination": "https://github.com/omarouma/GaGa/releases/download/android-2.9.5/GaGa-2.9.5-release.apk",
+        "type": 302
+      },
+      {
+        "source": "/downloads/releases/2.9.1/GaGa-2.9.1-release.apk",
+        "destination": "https://github.com/omarouma/GaGa/releases/download/android-2.9.5/GaGa-2.9.5-release.apk",
+        "type": 302
+      },
+      {
+        "source": "/downloads/releases/2.8.20/GaGa-2.8.20-release.apk",
+        "destination": "https://github.com/omarouma/GaGa/releases/download/android-2.9.5/GaGa-2.9.5-release.apk",
+        "type": 302
+      },
+      {
+        "source": "/downloads/SHA256SUMS.txt",
+        "destination": "https://github.com/omarouma/GaGa/releases/download/android-2.9.5/SHA256SUMS.txt",
+        "type": 302
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/chat/**",
+        "destination": "/open.html"
+      },
+      {
+        "source": "/call/**",
+        "destination": "/open.html"
+      },
+      {
+        "source": "/u/**",
+        "destination": "/open.html"
+      },
+      {
+        "source": "/profile/**",
+        "destination": "/open.html"
+      },
+      {
+        "source": "/app",
+        "destination": "/open.html"
+      }
+    ]
+  }
+}

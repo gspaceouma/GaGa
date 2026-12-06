@@ -1,0 +1,62 @@
+{
+  "$comment": "Trust registry for hosting/public/.well-known/assetlinks.json. Every SHA-256 served there must appear here with a status, so no signing certificate can silently gain the right to handle https://gagachat.app links. Statuses: production (the verified release identity), superseded (a real historical key kept for upgrade continuity), unattributed-legacy (unproven, pending removal), rejected (must never be served). Public fingerprints only.",
+  "package": "gagachat.app",
+  "relation": "delegate_permission/common.handle_all_urls",
+  "fingerprints": [
+    {
+      "sha256": "74:3F:FC:9E:2A:01:B6:F9:B9:E3:A0:3B:34:3B:59:ED:26:29:5B:63:1F:C8:07:D5:D9:56:FF:C6:96:1A:C4:39",
+      "status": "play-app-signing",
+      "reason": "Post-quantum half of the current Play hybrid signing certificate pair (hybrid_pqc_cert.der, ML-DSA-65, valid 2026-12-04 to 2056-12-04). Served so App Links verify on devices and tooling that validate the PQC chain."
+    },
+    {
+      "sha256": "60:BA:EC:F2:DF:3F:75:DF:1F:D0:D7:73:42:E2:E5:2A:C6:99:C8:64:E2:0E:84:82:43:E1:1E:77:C9:05:B6:E1",
+      "status": "play-app-signing",
+      "reason": "Classical half of the current Play hybrid signing certificate pair (hybrid_classical_cert.der, RSA-4096, valid 2026-12-04 to 2056-12-04). Play uses hybrid classical+post-quantum signing; devices that validate the classical chain present this fingerprint."
+    },
+    {
+      "sha256": "70:DF:9F:E7:AF:16:66:B7:B5:31:38:DC:5F:B0:9C:92:85:FC:FD:75:5F:48:5F:70:F4:20:D9:DC:38:A9:67:AC",
+      "status": "play-app-signing",
+      "reason": "Play App Signing deployment certificate exported 2026-12-05 (deployment_cert.der, RSA-4096, CN=Android, O=Google Inc., valid 2026-12-04 18:57 to 2056-12-04). This replaced the previous managed deployment certificate when the Play app signing key was changed on 2026-12-04 18:57. It is the key Google uses to sign the APKs actually delivered to users, so it MUST be served or App Links fail for every Play install."
+    },
+    {
+      "sha256": "C8:C0:2D:08:FB:92:A2:28:EA:BD:06:C7:A0:86:51:A0:11:9E:69:6E:D5:0D:97:A4:F9:14:A7:09:F8:4A:1D:91",
+      "status": "production",
+      "reason": "Active production upload identity from 2026-12-04 (alias gaga-release, RSA-4096, CN=GaGa Chat, L=Khartoum). Replacement for the lost 2.9.0 keystore. Google Play App Signing remains enabled, so Play installs are still delivered under the managed deployment certificate above; this entry covers direct-download APKs signed with the upload key."
+    },
+    {
+      "sha256": "E1:7E:C9:98:1D:7F:E8:84:06:EC:9B:98:CD:B0:28:AF:5B:45:15:AC:DC:59:02:D8:1A:0D:67:B9:50:F3:CC:31",
+      "status": "superseded",
+      "reason": "Play App Signing managed deployment certificate in use before the 2026-12-04 18:57 app signing key change. Retired by that change; kept served so any install still carrying it keeps resolving App Links."
+    },
+    {
+      "sha256": "21:B8:D9:BF:E9:E6:D7:D2:E3:BA:3F:74:3C:5A:CF:D4:1E:E5:4E:A4:90:CF:12:07:34:31:1F:5B:04:B5:92:55",
+      "status": "superseded",
+      "reason": "Play App Signing managed deployment certificate in use before the 2026-12-04 18:57 app signing key change. Retired by that change; kept served so any install still carrying it keeps resolving App Links."
+    },
+    {
+      "sha256": "12:C1:85:AA:4C:D5:EF:95:1E:91:B9:32:7C:3F:65:09:39:E7:F7:8F:FB:77:9B:00:2E:18:C1:B3:4A:18:FC:C5",
+      "status": "superseded",
+      "reason": "Play App Signing managed deployment certificate in use before the 2026-12-04 18:57 app signing key change. Retired by that change; kept served so any install still carrying it keeps resolving App Links."
+    },
+    {
+      "sha256": "EE:D4:1E:9D:EB:C6:8B:F2:FE:ED:C1:D3:B9:D7:4E:E1:DC:10:16:BD:79:0D:5E:C2:9D:B0:3F:38:9E:92:B6:C9",
+      "status": "superseded",
+      "reason": "Play App Signing managed deployment certificate in use before the 2026-12-04 18:57 app signing key change. Retired by that change; kept served so any install still carrying it keeps resolving App Links."
+    },
+    {
+      "sha256": "89:19:44:84:E9:93:21:40:24:C8:6A:F4:22:C9:71:53:AB:C4:75:D7:68:B8:1C:11:B1:E2:FF:CA:CA:01:5B:40",
+      "status": "superseded",
+      "reason": "2.9.0 production upload identity (alias gaga-release, RSA-4096, CN=GaGa Chat, L=Khartoum). Superseded 2026-12-04 when its keystore password was lost. Still served so installs signed by it keep resolving App Links; no new artifact can be signed with it."
+    },
+    {
+      "sha256": "74:9D:24:75:E3:F7:99:95:66:91:0D:F9:47:F4:3A:B9:14:61:CA:AD:48:14:9D:35:98:31:46:5F:CF:AF:03:B2",
+      "status": "superseded",
+      "reason": "2.8.14 release certificate (OU=Release, SHA-1 0b22642a...f6cc), documented in android-native/docs/GLOBAL_PUBLISH_AUDIT_2.8.14.md. Retained so App Links keep verifying for installs that predate the production pin."
+    },
+    {
+      "sha256": "DD:6B:6F:16:61:00:E0:DB:29:A3:F5:8A:F7:43:9F:50:65:C0:14:86:32:D7:8C:A5:CD:1D:1A:58:5A:19:AF:13",
+      "status": "superseded",
+      "reason": "Previous canonical production identity (2.8.20 / versionCode 75). Retired when the release owner rotated to a new Play keystore for 2.9.0; still served so existing installs keep App Links."
+    }
+  ]
+}

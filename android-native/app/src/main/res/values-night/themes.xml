@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Dark-mode window theme. Compose owns the real theming; this only styles
+         the window before the first frame and the splash screen, so launching in
+         dark mode no longer flashes a white background. -->
+    <style name="Theme.GaGaChat" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/gaga_window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!-- Splash screen theme (androidx.core:core-splashscreen). -->
+    <style name="Theme.GaGaChat.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/gaga_splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.GaGaChat</item>
+    </style>
+</resources>

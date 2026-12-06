@@ -1,0 +1,20 @@
+GaGa 2.9.0 (versionCode 82) — signature verification
+Generated: 2026-12-03T22:35:09Z
+
+== APK ==
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Number of signers: 1
+Signer #1 certificate DN: CN=GaGa Chat, OU=Mobile, O=GaGa, L=Khartoum, C=SD
+Signer #1 certificate SHA-256 digest: 89194484e993214024c86af422c97153abc475d768b81c11b1e2ffcaca015b40
+Signer #1 certificate SHA-1 digest: fec7d81d7438abe63da2b3703b70aa59220b9561
+Signer #1 public key SHA-256 digest: 376a18d0d04f3f516c24707b0b77c06119a620d933b179716f7f40160ed5cfd6
+Signer #1 public key SHA-1 digest: 12c050e9a14c84e0f3adc2aa5241dc4dde014224
+
+== AAB ==
+      X.509, CN=GaGa Chat, OU=Mobile, O=GaGa, L=Khartoum, C=SD
+      X.509, CN=GaGa Chat, OU=Mobile, O=GaGa, L=Khartoum, C=SD
