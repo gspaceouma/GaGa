@@ -282,7 +282,8 @@ class SupabaseRealtimeClient @Inject constructor(
                     logger.w(TAG, "Realtime authentication refresh unavailable", error)
                     null
                 }
-                if (!isCompactJwt(initialToken)) {
+                val token = initialToken?.takeIf(::isCompactJwt)
+                if (token == null) {
                     // Do not open sockets with absent/invalid user credentials.
                     // Reconnect is also triggered on login by RealtimeCoordinator.
                     _events.tryEmit(RealtimeEvent.ConnectionError("Realtime authentication unavailable"))
