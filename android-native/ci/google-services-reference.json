@@ -1,0 +1,63 @@
+{
+  "project_info": {
+    "project_number": "685284450078",
+    "project_id": "oumaga-chat-app",
+    "storage_bucket": "oumaga-chat-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:685284450078:android:5c09355b760faa9fa5730f",
+        "android_client_info": {
+          "package_name": "gagachat.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "685284450078-7hubprg0jh3rda5q1tt42nfbkv236ob2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "gagachat.app",
+            "certificate_hash": "10de83966c5e2bcde5d85aec2bec2f8042205cb4"
+          }
+        },
+        {
+          "client_id": "685284450078-fd8up7v79l79ss1o3mea38cqbgr6sf02.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "gagachat.app",
+            "certificate_hash": "306feb31ad3da8f8dcb10ed148441a87c1ac7c7b"
+          }
+        },
+        {
+          "client_id": "685284450078-umvgd4qu0uc1js0lauv6pj2ehj6iebke.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "gagachat.app",
+            "certificate_hash": "b5fd2c337522776356dd15e3e5c195a31508c0ed"
+          }
+        },
+        {
+          "client_id": "685284450078-kp39bbu7ic4qpfk148390g19qpt08cjk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAUiTgnC9jP4hNUwOzvWB5iGa6SyAlSoVI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "685284450078-kp39bbu7ic4qpfk148390g19qpt08cjk.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
