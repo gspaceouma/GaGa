@@ -1,22 +1,29 @@
 {
   "schemaVersion": 1,
   "packageName": "gagachat.app",
-  "latestVersionCode": 88,
-  "latestVersionName": "2.9.5",
+  "latestVersionCode": 89,
+  "latestVersionName": "2.9.6",
   "minimumSupportedVersionCode": 0,
-  "publishedAt": "2026-12-06T05:40:00+00:00",
-  "releaseNotes": "GaGa 2.9.5: a correctness release with no new features and no schema change. It fixes two silent bugs in the chat media renderer where a Compose composable called remember conditionally and inside a loop, which could corrupt the state of neighbouring message bubbles when auto-download was toggled or when a photo was added to or removed from an album. It also repairs the release gate that was rejecting correctly signed builds. Media behaviour is unchanged, Room stays at v12, and the signing certificate is the same production key as 2.9.1 through 2.9.4, so existing installs upgrade normally.",
+  "publishedAt": "2026-12-06T21:06:00+00:00",
+  "releaseNotes": "GaGa 2.9.6: a design and workflow release. It adds the shared Messenger design kit, on-device PDF document translation that never uploads the document, and a rebuilt attachment browser, and restyles Profile, call history and Wallet. It also fixes the production release gate, which could not recognise a correctly signed build after apksigner changed its report format, plus a dead in-app updater URL left over from the repository transfer. Room stays at v12, so existing installs upgrade in place, and the signing certificate is the same production key as 2.9.1 through 2.9.5.",
   "channels": {
     "apk": {
-      "versionCode": 88,
-      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.5/GaGa-2.9.5-release.apk",
-      "sha256": "c24ef4d6e84da824f1f9df5219b7f953b698ec1d286d89edf9c6cd4c30d9673e",
+      "versionCode": 89,
+      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.6/GaGa-2.9.6-release.apk",
+      "sha256": "2de60cea6f0aa7f40ef323c3af1c384078fe6b90dd1e3e5c91e0f50080598ea0",
       "signingCertSha256": "c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91",
-      "sizeBytes": 52020944
+      "sizeBytes": 52038713
     },
     "play": {
       "versionCode": 0,
       "url": "https://play.google.com/store/apps/details?id=gagachat.app"
+    }
+  },
+  "artifacts": {
+    "aab": {
+      "url": "https://github.com/gspaceouma/GaGa/releases/download/bundle-2.9.6/GaGa-2.9.6-release.aab",
+      "sha256": "ae25f3f5b433bc0e983ff19db421c6261d9c280514d5c6162a76f23f1e3ead88",
+      "sizeBytes": 40052352
     }
   }
 }
