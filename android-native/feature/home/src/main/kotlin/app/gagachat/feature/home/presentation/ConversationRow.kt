@@ -1,6 +1,7 @@
 package app.gagachat.feature.home.presentation
 
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -49,6 +50,7 @@ import app.gagachat.core.model.Conversation
 import app.gagachat.core.ui.component.GagaAvatar
 import app.gagachat.core.ui.component.GagaBadge
 import app.gagachat.core.ui.theme.GagaDimens
+import app.gagachat.core.ui.theme.MessengerTokens
 import app.gagachat.core.ui.util.TimeFormat
 
 /**
@@ -101,10 +103,22 @@ fun ConversationRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 2.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .heightIn(min = 64.dp)
-                    .background(if (hasUnread) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f) else MaterialTheme.colorScheme.surface)
+                    // Messenger-style inbox: each thread is a floating card with
+                    // the same 24dp rhythm used by chat cards and wallet cards.
+                    .padding(horizontal = GagaDimens.space12, vertical = 3.dp)
+                    .shadow(
+                        elevation = if (hasUnread) 2.dp else 1.dp,
+                        shape = RoundedCornerShape(MessengerTokens.cardRadiusDp.dp),
+                    )
+                    .clip(RoundedCornerShape(MessengerTokens.cardRadiusDp.dp))
+                    .heightIn(min = 68.dp)
+                    .background(
+                        if (hasUnread) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                    )
                     .combinedClickable(
                         onClick = onClick,
                         onClickLabel = "Open chat: $title",
@@ -153,6 +167,7 @@ fun ConversationRow(
                     Text(
                         text = conversation.lastMessagePreview?.takeIf { it.isNotBlank() } ?: "No messages yet",
                         style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (hasUnread) FontWeight.Medium else FontWeight.Normal,
                         color = if (hasUnread) {
                             MaterialTheme.colorScheme.onSurface
                         } else {

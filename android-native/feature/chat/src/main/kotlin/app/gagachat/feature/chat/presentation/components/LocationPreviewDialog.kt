@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.gagachat.core.model.SavedPlace
+import app.gagachat.core.ui.component.MessengerPillButton
 import app.gagachat.feature.chat.presentation.LocationPreview
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -137,8 +138,9 @@ fun LocationPreviewDialog(
                     Button(
                         onClick = { onConfirm(latitude, longitude) },
                         enabled = !searchBusy && latitude.isFinite() && longitude.isFinite(),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                    ) { Text("Send") }
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    ) { Text("Send", fontWeight = FontWeight.SemiBold) }
                 }
                 val usesCapturedFix = kotlin.math.abs(latitude - preview.latitude) < 0.00001 &&
                     kotlin.math.abs(longitude - preview.longitude) < 0.00001
@@ -269,6 +271,14 @@ fun LocationPreviewDialog(
                             Text("Your saved places",
                                 fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
                         }
+                        if (savedPlaces.isEmpty() && candidates.isEmpty() && !searchBusy) {
+                            Text(
+                                text = "No saved places yet. Search for an address or tap the map to drop a pin.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            )
+                        }
                         LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 205.dp)) {
                             items(savedPlaces, key = { "fav:${it.id}" }) { place ->
                                 Row(
@@ -346,15 +356,13 @@ fun LocationPreviewDialog(
                             }
                         }
                         if (onStartLiveLocation != null) {
-                            TextButton(
+                            MessengerPillButton(
+                                text = "Share live location instead",
+                                icon = Icons.Outlined.MyLocation,
+                                filled = false,
                                 onClick = onStartLiveLocation,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Icon(Icons.Outlined.MyLocation, contentDescription = null,
-                                    modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Share live location instead")
-                            }
+                            )
                         }
                         Text("Location is sent only after you tap Send.",
                             style = MaterialTheme.typography.labelSmall,

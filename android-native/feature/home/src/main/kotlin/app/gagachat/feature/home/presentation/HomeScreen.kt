@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -440,7 +441,10 @@ fun HomeRoute(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = GagaDimens.space24),
+                        contentPadding = PaddingValues(
+                            top = GagaDimens.space8,
+                            bottom = GagaDimens.space24,
+                        ),
                     ) {
                         val sections = listOf("Pinned" to visibleConversations.filter { it.isPinned },
                             "Recent" to visibleConversations.filterNot { it.isPinned })
@@ -448,8 +452,19 @@ fun HomeRoute(
                             if (conversations.isNotEmpty()) {
                                 if (heading == "Pinned") {
                                     item(key = "section-$heading") {
-                                        Text("PINNED", modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            text = "PINNED",
+                                            modifier = Modifier.padding(
+                                                start = GagaDimens.space20,
+                                                end = GagaDimens.space20,
+                                                top = GagaDimens.space8,
+                                                bottom = GagaDimens.space4,
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 0.8.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                 }
                                 items(items = conversations, key = { it.id }) { conversation ->

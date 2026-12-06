@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
@@ -65,8 +66,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.gagachat.core.ui.component.MessengerPillButton
 import app.gagachat.core.ui.theme.GagaDimens
+import app.gagachat.core.ui.theme.formatAttachmentSize
 import coil.compose.AsyncImage
+
+/** Upload ceiling for chat video, stated in the review UI. */
+private const val VIDEO_LIMIT_BYTES = 100L * 1000L * 1000L
 
 /**
  * F10: review step shown after the user picks photos. Lets them reorder the
@@ -132,11 +138,29 @@ fun MediaReviewSheet(
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
             ) {
-            Text(
-                text = "Send photos",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "All photos",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                // "1 of N" selection badge, matching the reference's counter.
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    Text(
+                        text = "${ordered.size} of 10",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
+            }
             recipientName?.let { name ->
                 androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.secondaryContainer,
                     shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -151,8 +175,10 @@ fun MediaReviewSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.size(GagaDimens.space12))
+            // Three fixed columns: the reference grid reads as a contact sheet,
+            // and a fixed count keeps tile size stable across screen widths.
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(100.dp),
+                columns = GridCells.Fixed(3),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 340.dp),
@@ -215,6 +241,14 @@ fun MediaReviewSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.size(GagaDimens.space4))
+            // Stated up front so a large video fails at pick time with a clear
+            // reason instead of silently failing at upload.
+            Text(
+                text = "Videos must be ${formatAttachmentSize(VIDEO_LIMIT_BYTES)} or less to send.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.size(GagaDimens.space12))
             }
             Surface(
@@ -224,16 +258,24 @@ fun MediaReviewSheet(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.spacedBy(GagaDimens.space8),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Spacer(Modifier.size(GagaDimens.space8))
-                    Button(
+                    MessengerPillButton(
+                        text = "Edit",
+                        onClick = { ordered.firstOrNull()?.let { editingUri = it } },
+                        filled = false,
+                        enabled = ordered.isNotEmpty(),
+                        icon = Icons.Outlined.Edit,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    MessengerPillButton(
+                        text = "Send (${ordered.size})",
                         onClick = { sendSelection() },
                         enabled = ordered.isNotEmpty(),
+                        icon = Icons.AutoMirrored.Filled.Send,
                         modifier = Modifier.testTag("media-review-send"),
-                    ) { Text("Send (${ordered.size})") }
+                    )
                 }
             }
         }

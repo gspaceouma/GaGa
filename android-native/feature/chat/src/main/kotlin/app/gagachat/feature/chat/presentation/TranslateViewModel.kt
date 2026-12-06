@@ -151,6 +151,10 @@ class TranslateViewModel @Inject constructor(
     }
 
     private fun friendly(throwable: Throwable): String = when {
+        throwable is java.io.IOException ||
+            throwable is java.net.UnknownHostException ||
+            throwable.cause is java.io.IOException -> 
+            "You appear to be offline. Reconnect and try again."
         throwable.message?.contains("not_configured", ignoreCase = true) == true ->
             "Translation is not enabled on this server yet."
         throwable.message?.contains("unauthorized", ignoreCase = true) == true ->

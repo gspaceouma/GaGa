@@ -10,6 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.ChevronRight
 import kotlinx.coroutines.launch
 import app.gagachat.feature.chat.presentation.mediaActionMessage
@@ -30,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -62,6 +65,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.gagachat.core.model.Message
+import app.gagachat.core.ui.component.MessengerToolRailButton
 import app.gagachat.core.model.MessageType
 import coil.compose.SubcomposeAsyncImage
 
@@ -122,29 +126,60 @@ fun MediaViewerOverlay(
                 else -> androidx.compose.runtime.key(url) { ImagePane(message = active) }
             }
 
-            Row(
+            // Vertical tool rail. Circular translucent buttons sit over the
+            // media itself (rather than in a black bar) so the image keeps the
+            // full screen and the controls stay reachable with one thumb.
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .align(Alignment.TopEnd)
                     .systemBarsPadding()
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.End,
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (message.type == MessageType.VIDEO) IconButton(onClick = { videoMuted = !videoMuted }) {
-                    Icon(if (videoMuted) Icons.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                        contentDescription = if (videoMuted) "Turn on video sound" else "Play video silently",
-                        tint = Color.White)
-                }
-                if (busy) CircularProgressIndicator(modifier = Modifier.size(32.dp), color = Color.White)
-                IconButton(onClick = { actions = true }, enabled = !busy) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Media actions", tint = Color.White)
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        Icons.Filled.Close,
-                        contentDescription = "Close",
-                        tint = Color.White,
+                MessengerToolRailButton(
+                    icon = Icons.Filled.Close,
+                    label = "Close",
+                    onClick = onDismiss,
+                )
+                if (message.type == MessageType.VIDEO) {
+                    MessengerToolRailButton(
+                        icon = if (videoMuted) Icons.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                        label = if (videoMuted) "Turn on video sound" else "Play video silently",
+                        onClick = { videoMuted = !videoMuted },
                     )
                 }
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(32.dp), color = Color.White)
+                }
+                if (message.type == MessageType.IMAGE) {
+                    MessengerToolRailButton(
+                        icon = Icons.Outlined.TextFields,
+                        label = "Extract text",
+                        enabled = !busy,
+                        onClick = { withFile { file -> extracting = Uri.fromFile(file) } },
+                    )
+                    if (onEditCopy != null) {
+                        MessengerToolRailButton(
+                            icon = Icons.Outlined.Crop,
+                            label = "Edit photo",
+                            enabled = !busy,
+                            onClick = { withFile { file -> editing = Uri.fromFile(file) } },
+                        )
+                    }
+                }
+                MessengerToolRailButton(
+                    icon = Icons.Filled.Download,
+                    label = "Save to device",
+                    enabled = !busy,
+                    onClick = { saver.save(fileMessage) },
+                )
+                MessengerToolRailButton(
+                    icon = Icons.Default.MoreVert,
+                    label = "More media actions",
+                    enabled = !busy,
+                    onClick = { actions = true },
+                )
             }
             if (urls.size > 1) Row(Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(enabled = page > 0, onClick = { page-- }) { Icon(Icons.Outlined.ChevronLeft, "Previous image", tint = Color.White) }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -78,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -86,7 +88,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.gagachat.core.model.Message
+import app.gagachat.core.ui.component.MessengerQuickCircle
 import app.gagachat.core.ui.theme.GagaDimens
+import app.gagachat.core.ui.theme.MessengerTokens
 import app.gagachat.core.ui.theme.GagaGreen
 import app.gagachat.core.ui.theme.GagaGreenContainer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -187,6 +191,54 @@ fun MessageComposer(
                     onSend = onStopRecording,
                 )
             } else {
+                // Quick-action rail. The reference design puts the five most
+                // used attachments one tap away as gradient circles, so a photo
+                // never costs a trip through a bottom sheet. It collapses while
+                // the user is typing so the field keeps the full width.
+                if (draft.isBlank() && editingMessage == null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(
+                                horizontal = if (compactComposer) 12.dp else GagaDimens.space16,
+                                vertical = GagaDimens.space8,
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(GagaDimens.space8),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MessengerQuickCircle(
+                            icon = Icons.Outlined.CameraAlt,
+                            contentDescription = "Take a photo",
+                            gradientIndex = 1,
+                            onClick = onTakePhoto,
+                        )
+                        MessengerQuickCircle(
+                            icon = Icons.Outlined.Image,
+                            contentDescription = "Send photos",
+                            gradientIndex = 2,
+                            onClick = onPickImage,
+                        )
+                        MessengerQuickCircle(
+                            icon = Icons.Filled.Videocam,
+                            contentDescription = "Send a video",
+                            gradientIndex = 3,
+                            onClick = onPickVideo,
+                        )
+                        MessengerQuickCircle(
+                            icon = Icons.Outlined.LocationOn,
+                            contentDescription = "Share your location",
+                            gradientIndex = 4,
+                            onClick = onShareLocation,
+                        )
+                        MessengerQuickCircle(
+                            icon = Icons.Outlined.Description,
+                            contentDescription = "Send a document",
+                            gradientIndex = 0,
+                            onClick = onAttach,
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -195,32 +247,35 @@ fun MessageComposer(
                         .testTag("chat-composer-controls"),
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    IconButton(
+                    MessengerQuickCircle(
+                        icon = Icons.Filled.Add,
+                        contentDescription = "Attach",
+                        gradientIndex = 0,
                         onClick = {
                             focusManager.clearFocus()
                             keyboardController?.hide()
                             showEmojiPanel = false
                             showAttachSheet = true
                         },
-                        // 44dp visual size; Compose still enforces the 48dp
-                        // minimum touch target, so this only tightens the look.
-                        modifier = Modifier.size(44.dp),
-                    ) {
-                        Box(Modifier.size(34.dp).clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Add, "Attach", tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp))
-                        }
-                    }
+                        size = 36.dp,
+                    )
                     Spacer(Modifier.width(GagaDimens.space8))
                     BasicTextField(
                         value = draft,
                         onValueChange = onDraftChange,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                            .clip(MaterialTheme.shapes.large)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                        modifier = Modifier.weight(1f).heightIn(min = 46.dp)
+                            // Glassy pill: a translucent surface with a hairline
+                            // outline reads as "floating" over the gradient
+                            // canvas instead of as a solid input bar.
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(26.dp),
+                            )
                             .testTag("chat-message-input"),
                         maxLines = 6,
                         keyboardOptions = KeyboardOptions(
@@ -304,10 +359,21 @@ fun MessageComposer(
 private fun ComposerPrimaryAction(onClick: () -> Unit, icon: ImageVector, label: String, enabled: Boolean = true) {
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(44.dp)) {
         Box(Modifier.size(38.dp).clip(CircleShape)
-            .background(if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant),
+            .background(
+                if (enabled) {
+                    Brush.linearGradient(MessengerTokens.quickActionGradients[0])
+                } else {
+                    Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.surfaceVariant,
+                            MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                    )
+                },
+            ),
             contentAlignment = Alignment.Center) {
             Icon(icon, label, modifier = Modifier.size(20.dp),
-                tint = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                tint = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
