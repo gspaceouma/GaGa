@@ -40,6 +40,18 @@ installs upgrade in place with no migration. Same production signing key as
   pill navigation.
 
 ### Fixed
+- **The production release gate could not recognise a correctly signed build.**
+  `apksigner verify --print-certs` changed its report between build-tools
+  releases: older tools print `Signer #1 certificate SHA-256 digest: …`, while
+  build-tools 35 — which every release workflow pins — prints
+  `V3.0 Signer: certificate SHA-256 digest: …`. `verify_production_release.py`
+  matched only the first shape, so the 2.9.6 signed APK was reported as
+  "Matching-key signed APK/AAB and verification: NOT PRESENT" and the strict gate
+  blocked a release that was in fact signed with the pinned key. The gate,
+  `prepare_android_release.py` and `deploy_verified_release.py` now match the
+  invariant `certificate SHA-256 digest:` substring and still require exactly
+  one signer, so a multi-signer APK fails closed. The four workflows that
+  carried the same expression are fixed in `patches/0003`.
 - **Failed loads were being rendered as empty states.** The inbox, chat,
   contacts and profile screens showed "no chats / no messages / no people"
   when the underlying request had actually failed, which told the user their

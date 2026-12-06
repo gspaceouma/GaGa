@@ -72,7 +72,7 @@ def deploy(publish=False, receipt=None):
         fetch(channel, apk)
         pin = json.loads((ROOT / 'android-native/ci/direct-apk-signing-public.json').read_text())
         report = subprocess.check_output([tool('apksigner'), 'verify', '--print-certs', str(apk)], text=True)
-        certs = re.findall(r'Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-f]+)', report)
+        certs = [d.lower() for d in re.findall(r'certificate SHA-256 digest:\s*([0-9a-fA-F]+)', report)]
         assert certs == [pin['sha256']], 'APK signer does not match website release identity'
         identity = subprocess.check_output([tool('aapt'), 'dump', 'badging', str(apk)], text=True)
         assert "name='gagachat.app'" in identity and f"versionCode='{manifest['latestVersionCode']}'" in identity and f"versionName='{version_name}'" in identity
