@@ -35,6 +35,11 @@ import app.gagachat.core.model.ProfileLink
 import app.gagachat.core.model.Wallet
 import app.gagachat.core.ui.component.GagaQrCode
 import app.gagachat.core.ui.component.GagaScaffold
+import app.gagachat.core.ui.component.MessengerActionCircle
+import app.gagachat.core.ui.component.MessengerPillButton
+import app.gagachat.core.ui.component.MessengerProgressCard
+import app.gagachat.core.ui.component.MessengerRewardCard
+import app.gagachat.core.ui.component.MessengerSectionCard
 import app.gagachat.core.ui.share.GagaShare
 import app.gagachat.core.ui.state.GagaStateHost
 import app.gagachat.core.ui.state.ScreenState
@@ -42,6 +47,10 @@ import app.gagachat.core.ui.theme.GagaDimens
 import app.gagachat.core.ui.theme.GagaGreen
 import app.gagachat.core.ui.theme.GagaGreenDeep
 import app.gagachat.core.ui.theme.GagaGreenContainer
+import app.gagachat.core.ui.theme.MessengerTokens
+import app.gagachat.core.ui.theme.WalletSetupStep
+import app.gagachat.core.ui.theme.walletSetupProgress
+import app.gagachat.core.ui.theme.walletSetupSteps
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
@@ -78,6 +87,7 @@ fun WalletScreen(
     var showReceive by remember { mutableStateOf(false) }
     var assetSheet by remember { mutableStateOf<AssetInfo?>(null) }
     var receipt by remember { mutableStateOf<CoinActivity?>(null) }
+    var showSetup by remember { mutableStateOf(false) }
 
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -162,6 +172,41 @@ fun WalletScreen(
                         )
                     }
 
+                    // "Account Setup n/3": a single, ordered next step instead of
+                    // three competing calls to action. The checklist is derived
+                    // from real account facts only (see walletSetupSteps).
+                    val setupSteps = walletSetupSteps(
+                        identityVerified = false,
+                        hasFunds = wallet.coins > 0L || (wallet.usdBalance?.toBigDecimalOrNull()?.signum() ?: 0) > 0,
+                        hasCard = false,
+                        cardAvailable = WalletFeatureFlags.VIRTUAL_CARD,
+                    )
+                    item {
+                        MessengerProgressCard(
+                            step = walletSetupProgress(setupSteps),
+                            total = setupSteps.size,
+                            title = "Account setup",
+                            subtitle = setupSteps.firstOrNull { it.current }?.title
+                                ?: "Everything is set up",
+                            onClick = { showSetup = true },
+                        )
+                    }
+
+                    item {
+                        MessengerRewardCard(
+                            title = "Invite & earn",
+                            subtitle = "Share GaGa with a friend and earn coins when they join.",
+                            onClick = {
+                                GagaShare.shareText(
+                                    context = context,
+                                    subject = "Join me on GaGa",
+                                    text = "Join me on GaGa: ${GagaShare.WEB_BASE}",
+                                    chooserTitle = "Invite a friend",
+                                )
+                            },
+                        )
+                    }
+
                     if (message != null) {
                         item {
                             Surface(
@@ -221,21 +266,29 @@ fun WalletScreen(
 
                     if (!WalletFeatureFlags.VIRTUAL_CARD) {
                         item {
-                            Surface(
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                            MessengerSectionCard(
+                                title = "Cards",
+                                subtitle = "No cards available",
                             ) {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(GagaDimens.space16),
+                                    Modifier.fillMaxWidth().padding(vertical = GagaDimens.space8),
                                     horizontalArrangement = Arrangement.spacedBy(GagaDimens.space12),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(
-                                        Icons.Outlined.CreditCard,
-                                        null,
-                                        Modifier.size(22.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        modifier = Modifier.size(44.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Outlined.CreditCard,
+                                                null,
+                                                Modifier.size(22.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
                                     Column(
                                         Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -244,7 +297,7 @@ fun WalletScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
-                                            Text("Virtual card", fontWeight = FontWeight.SemiBold)
+                                            Text("$0.00", fontWeight = FontWeight.SemiBold)
                                             SoonBadge()
                                         }
                                         Text(
@@ -323,28 +376,33 @@ fun WalletScreen(
 
                     if (visible.isEmpty()) {
                         item {
-                            Column(
-                                Modifier.fillMaxWidth().padding(GagaDimens.space24),
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                            MessengerSectionCard(
+                                title = if (query.isNotBlank()) "No matching activity" else "Recent transactions",
+                                subtitle = if (query.isNotBlank()) {
+                                    "Try a different name, note or amount."
+                                } else {
+                                    "Completed coin transactions appear here."
+                                },
                             ) {
-                                Icon(
-                                    Icons.Outlined.History,
-                                    null,
-                                    Modifier.size(32.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    if (query.isNotBlank()) "No matching activity"
-                                    else "No ${if (filter == "All") "coin" else filter.lowercase()} activity",
-                                    Modifier.padding(top = 8.dp),
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    if (query.isNotBlank()) "Try a different name, note or amount."
-                                    else "Completed coin transactions appear here.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = GagaDimens.space12),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(GagaDimens.space8),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.History,
+                                        null,
+                                        Modifier.size(32.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        if (query.isNotBlank()) "Nothing matches this search"
+                                        else if (filter == "All") "No transactions yet"
+                                        else "No ${filter.lowercase()} transactions yet",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -411,6 +469,22 @@ fun WalletScreen(
             assetSheet?.let { info ->
                 AssetDetailSheet(info = info, onDismiss = { assetSheet = null })
             }
+
+            if (showSetup) {
+                SetupChecklistSheet(
+                    steps = walletSetupSteps(
+                        identityVerified = false,
+                        hasFunds = wallet.coins > 0L || (wallet.usdBalance?.toBigDecimalOrNull()?.signum() ?: 0) > 0,
+                        hasCard = false,
+                        cardAvailable = WalletFeatureFlags.VIRTUAL_CARD,
+                    ),
+                    onDismiss = { showSetup = false },
+                    onContinue = {
+                        showSetup = false
+                        onSendCoins()
+                    },
+                )
+            }
         }
     }
 
@@ -420,6 +494,91 @@ fun WalletScreen(
             onDismiss = { receipt = null },
             onCopy = { clipboard.setText(AnnotatedString(entry.id)) },
         )
+    }
+}
+
+/**
+ * "Finish setting up" checklist. Rows are read-only status lines: a completed
+ * step shows a filled check, the current step is outlined, and later steps stay
+ * muted so the user is never pointed two steps ahead. The single primary action
+ * is [onContinue], which routes to the one screen that can advance the current
+ * step.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SetupChecklistSheet(
+    steps: List<WalletSetupStep>,
+    onDismiss: () -> Unit,
+    onContinue: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = GagaDimens.space20)
+                .padding(bottom = GagaDimens.space24),
+            verticalArrangement = Arrangement.spacedBy(GagaDimens.space12),
+        ) {
+            Text(
+                text = "Finish setting up",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Complete these steps to unlock sending, receiving and cards.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            steps.forEach { step ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(GagaDimens.space12),
+                ) {
+                    Icon(
+                        imageVector = when {
+                            step.completed -> Icons.Filled.CheckCircle
+                            step.current -> Icons.Outlined.RadioButtonUnchecked
+                            else -> Icons.Outlined.Circle
+                        },
+                        contentDescription = when {
+                            step.completed -> "Completed"
+                            step.current -> "Next step"
+                            else -> "Not started"
+                        },
+                        tint = when {
+                            step.completed -> MaterialTheme.colorScheme.primary
+                            step.current -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.outline
+                        },
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = step.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (step.current) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (step.completed || step.current) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                        Text(
+                            text = step.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(GagaDimens.space4))
+            MessengerPillButton(
+                text = "Continue",
+                onClick = onContinue,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -472,14 +631,40 @@ private fun QuickActions(
     onAdd: () -> Unit,
     onWallets: () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(GagaDimens.space8),
-    ) {
-        QuickAction(Icons.AutoMirrored.Filled.Send, "Send", onSend, Modifier.weight(1f))
-        QuickAction(Icons.Outlined.ArrowDownward, "Receive", onReceive, Modifier.weight(1f))
-        QuickAction(Icons.Default.Add, "Top up", onAdd, Modifier.weight(1f))
-        QuickAction(Icons.Outlined.AccountBalanceWallet, "Wallets", onWallets, Modifier.weight(1f))
+    // Four gradient circles on a floating card, matching the reference wallet
+    // layout. Labels stay GaGa's real capabilities (no fake "Swap"/"QR Pay"
+    // affordance that has no backend).
+    MessengerSectionCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Top,
+        ) {
+            MessengerActionCircle(
+                icon = Icons.Outlined.ArrowDownward,
+                label = "Receive",
+                gradientIndex = 0,
+                onClick = onReceive,
+            )
+            MessengerActionCircle(
+                icon = Icons.AutoMirrored.Filled.Send,
+                label = "Send",
+                gradientIndex = 1,
+                onClick = onSend,
+            )
+            MessengerActionCircle(
+                icon = Icons.Default.Add,
+                label = "Top up",
+                gradientIndex = 2,
+                onClick = onAdd,
+            )
+            MessengerActionCircle(
+                icon = Icons.Outlined.AccountBalanceWallet,
+                label = "Wallets",
+                gradientIndex = 3,
+                onClick = onWallets,
+            )
+        }
     }
 }
 
@@ -495,46 +680,6 @@ private fun SoonBadge() {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        )
-    }
-}
-
-@Composable
-private fun QuickAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .heightIn(min = 88.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(
-                role = androidx.compose.ui.semantics.Role.Button,
-                onClick = onClick,
-            )
-            .padding(horizontal = GagaDimens.space4, vertical = GagaDimens.space12),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(GagaDimens.space8),
-    ) {
-        Box(
-            Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                label,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(21.dp),
-            )
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -756,40 +901,21 @@ internal fun BalanceCard(
     onSelectCurrency: ((WalletCurrency) -> Unit)? = null,
 ) {
     Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(MessengerTokens.cardRadiusDp.dp))
             .background(Brush.linearGradient(listOf(GagaGreen, GagaGreenDeep)))
             .padding(GagaDimens.space24),
-        verticalArrangement = Arrangement.spacedBy(GagaDimens.space8),
+        verticalArrangement = Arrangement.spacedBy(GagaDimens.space4),
     ) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onSelectCurrency != null) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = .15f))
-                        .padding(4.dp),
-                ) {
-                    listOf(WalletCurrency.COINS to "GaGa Coins", WalletCurrency.USD to "USD").forEach { (option, label) ->
-                        val selected = option == currency
-                        Text(
-                            label,
-                            color = if (selected) GagaGreenDeep else Color.White,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (selected) Color.White else Color.Transparent)
-                                .clickable { onSelectCurrency(option) }
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-            } else {
-                Text("GaGa Coins", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelLarge)
-            }
+            Text(
+                text = if (currency == WalletCurrency.USD) "Total balance (USD)" else "Total balance (coins)",
+                color = Color.White.copy(alpha = .85f),
+                style = MaterialTheme.typography.labelLarge,
+            )
             if (onToggleVisibility != null) {
                 IconButton(onClick = onToggleVisibility, modifier = Modifier.size(32.dp)) {
                     Icon(
@@ -804,7 +930,7 @@ internal fun BalanceCard(
         }
         Text(
             when {
-                hidden -> "•••• ••••"
+                hidden -> "\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022"
                 currency == WalletCurrency.USD -> usdAmount(wallet.usdBalance)
                 else -> wallet.formatted
             },
@@ -817,8 +943,31 @@ internal fun BalanceCard(
             color = Color.White.copy(alpha = .85f),
             style = MaterialTheme.typography.bodySmall,
         )
+        Spacer(Modifier.height(GagaDimens.space12))
+        if (onSelectCurrency != null) {
+            Row(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = .15f))
+                    .padding(4.dp),
+            ) {
+                listOf(WalletCurrency.COINS to "GaGa Coins", WalletCurrency.USD to "USD").forEach { (option, label) ->
+                    val selected = option == currency
+                    Text(
+                        label,
+                        color = if (selected) GagaGreenDeep else Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) Color.White else Color.Transparent)
+                            .clickable { onSelectCurrency(option) }
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
         HorizontalDivider(color = Color.White.copy(alpha = .2f), modifier = Modifier.padding(vertical = 4.dp))
-        Text("${wallet.walletCode} · Coin wallet", color = Color.White, style = MaterialTheme.typography.labelMedium)
+        Text("${wallet.walletCode} \u00b7 Coin wallet", color = Color.White, style = MaterialTheme.typography.labelMedium)
     }
 }
 

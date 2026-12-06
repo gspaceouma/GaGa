@@ -123,6 +123,7 @@ import app.gagachat.core.model.Message
 import app.gagachat.core.model.MessageStatus
 import app.gagachat.core.model.MessageType
 import app.gagachat.core.ui.component.GagaEmptyState
+import app.gagachat.core.ui.component.MessengerChatBackdrop
 import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.theme.GagaDimens
 import app.gagachat.feature.chat.presentation.components.DateSeparator
@@ -598,13 +599,10 @@ fun ChatRoute(
                 // light/dark independently of Android's system appearance.
                 val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
                 val backgroundArgb = state.chatBackground.let { if (darkTheme) it.darkArgb else it.argb }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(
-                            if (backgroundArgb != null) Color(backgroundArgb)
-                            else MaterialTheme.colorScheme.background,
-                        ),
+                MessengerChatBackdrop(
+                    dark = darkTheme,
+                    overrideColor = backgroundArgb?.let { Color(it) },
+                    modifier = Modifier.weight(1f),
                 ) {
                     val visible = state.visibleMessages
                     val isFiltering = state.isSearching && state.searchQuery.isNotBlank()
@@ -612,10 +610,10 @@ fun ChatRoute(
                         GagaEmptyState(
                             icon = Icons.AutoMirrored.Outlined.Chat,
                             title = if (isFiltering) "No matches" else "No messages yet",
-                            description = if (isFiltering) {
-                                "Try a different search term."
-                            } else {
-                                "Say hi to start the conversation."
+                            description = when {
+                                isFiltering -> "Try a different search term."
+                                !state.isOnline -> "You're offline. Messages you send now will deliver when you reconnect."
+                                else -> "Say hi to start the conversation."
                             },
                         )
                     } else {
@@ -1561,6 +1559,13 @@ private fun MessageList(
     // stays pinned to the latest message without manual scroll math.
     val reversed = remember(messages) { messages.asReversed() }
 
+    // The Messenger language states delivery once, in words, under the newest
+    // outgoing bubble. Older bubbles keep the compact tick so the list stays
+    // quiet; only the row the user is most likely looking at gets a caption.
+    val newestOutgoingLocalId = remember(messages, currentUserId) {
+        messages.lastOrNull { it.senderId == currentUserId }?.localId
+    }
+
     // The oldest unread incoming message gets the "unread" divider above it.
     val firstUnreadLocalId = remember(messages, myLastReadMessageId, currentUserId) {
         if (myLastReadMessageId == null) {
@@ -1665,6 +1670,7 @@ private fun MessageList(
                     senderName = senderName,
                     showLeadingAvatar = isRunEnd,
                     grouped = sameRunAsAbove,
+                    showStatusCaption = isOutgoing && message.localId == newestOutgoingLocalId,
                 )
             }
         }

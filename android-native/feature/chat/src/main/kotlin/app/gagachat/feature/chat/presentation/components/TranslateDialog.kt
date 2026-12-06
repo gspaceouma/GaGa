@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -19,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -52,6 +55,7 @@ fun TranslateDialog(
     onDismiss: () -> Unit,
     onTranslationReady: ((String) -> Unit)? = null,
     translationActionLabel: String = "Export translated PDF",
+    title: String = "Translate message",
     viewModel: TranslateViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -65,7 +69,7 @@ fun TranslateDialog(
             onDismiss()
         },
         icon = { Icon(Icons.Outlined.Language, contentDescription = null) },
-        title = { Text("Translate message") },
+        title = { Text(title) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -103,19 +107,60 @@ fun TranslateDialog(
                 }
 
                 when {
-                    state.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.width(20.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Text(if (state.progressTotal > 1) "Translating part ${state.progressCurrent} of ${state.progressTotal}…" else "Translating…", style = MaterialTheme.typography.bodyMedium)
+                    state.loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.width(20.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                if (state.progressTotal > 1) {
+                                    "Translating part ${state.progressCurrent} of ${state.progressTotal}…"
+                                } else {
+                                    "Translating…"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        // Long documents are translated in chunks, so show real
+                        // progress instead of an indefinite spinner.
+                        if (state.progressTotal > 1) {
+                            LinearProgressIndicator(
+                                progress = {
+                                    state.progressCurrent.toFloat() / state.progressTotal.toFloat()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
-                    state.error != null -> Text(
-                        state.error.orEmpty(),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    state.error != null -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            state.error.orEmpty(),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        // A failed translation is retryable without closing the
+                        // dialog and re-typing consent; the checkbox stays as the
+                        // user left it.
+                        TextButton(
+                            enabled = cloudConsent && !state.loading,
+                            onClick = { viewModel.translate(originalText) },
+                        ) { Text("Try again") }
+                    }
                     state.result != null -> {
                         val result = state.result!!
-                        Text("Translation", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Translation",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer,
                             shape = MaterialTheme.shapes.medium,

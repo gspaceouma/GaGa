@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -103,9 +104,13 @@ import app.gagachat.core.model.MessageStatus
 import app.gagachat.core.model.MessageType
 import app.gagachat.core.ui.component.GagaAvatar
 import app.gagachat.core.ui.theme.GagaDimens
+import app.gagachat.core.ui.theme.MessengerTokens
 import app.gagachat.core.ui.theme.MediaLabelScrim
 import app.gagachat.core.ui.theme.GagaGreen
+import app.gagachat.core.ui.component.MessengerStatusCaption
 import app.gagachat.core.ui.theme.GagaTheme
+import app.gagachat.core.ui.theme.messageStatusCaption
+import app.gagachat.core.ui.theme.messageStatusIsError
 import app.gagachat.core.ui.theme.IncomingBubbleShape
 import app.gagachat.core.ui.theme.OutgoingBubbleShape
 import app.gagachat.core.ui.util.TimeFormat
@@ -152,6 +157,13 @@ fun MessageBubble(
     showLeadingAvatar: Boolean = leadingAvatarUrl != null,
     /** True when this message continues the previous sender's run. */
     grouped: Boolean = false,
+    /**
+     * Draw the Messenger-style word caption ("Delivered", "Sending…") under
+     * this bubble instead of the tiny tick. Only the newest outgoing message
+     * of the conversation sets this, so the status is stated once, in words,
+     * where the eye already is.
+     */
+    showStatusCaption: Boolean = false,
     modifier: Modifier = Modifier,
     onLongPressAt: ((Message, Rect) -> Unit)? = null,
     onOpenContact: (Message) -> Unit = {},
@@ -271,6 +283,7 @@ fun MessageBubble(
                         isOutgoing = isOutgoing,
                         contentColor = contentColor,
                         onRetry = onRetry,
+                        showTick = !showStatusCaption,
                         // Trailing-aligned but content-sized: the meta row must not
                         // stretch the bubble to its 320dp cap (F03). A short message
                         // now hugs its text instead of filling a wide bubble.
@@ -283,6 +296,19 @@ fun MessageBubble(
                         message = message,
                         currentUserId = currentUserId,
                         onClick = { emoji -> onReactionClick(message, emoji) },
+                    )
+                }
+                if (showStatusCaption && isOutgoing && !message.isDeleted) {
+                    Spacer(Modifier.height(2.dp))
+                    MessengerStatusCaption(
+                        text = messageStatusCaption(message.status),
+                        isError = messageStatusIsError(message.status),
+                        onClick = if (message.status == MessageStatus.FAILED) {
+                            { onRetry() }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.widthIn(max = bubbleWidth),
                     )
                 }
             }
@@ -1531,6 +1557,7 @@ private fun MessageMeta(
     contentColor: Color,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    showTick: Boolean = true,
 ) {
     Row(
         modifier = modifier,
@@ -1561,7 +1588,7 @@ private fun MessageMeta(
             color = contentColor.copy(alpha = 0.78f),
             fontWeight = FontWeight.Medium,
         )
-        if (isOutgoing) {
+        if (isOutgoing && showTick) {
             Spacer(Modifier.width(GagaDimens.space4))
             StatusTick(status = message.status, onRetry = onRetry)
         }
@@ -1816,7 +1843,7 @@ private fun LiveLocationContent(
     Column(
         modifier = Modifier
             .width(224.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(MessengerTokens.bubbleRadiusDp.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .semantics {
                 contentDescription = when (freshness) {
@@ -1937,8 +1964,16 @@ private fun LiveLocationContent(
                 Text("Open map")
             }
             if (active) {
-                TextButton(onClick = { onStopLiveLocation(message) }, modifier = Modifier.weight(1f)) {
-                    Text("Stop")
+                // Stopping a live share is destructive to the recipient's view,
+                // so it is tinted as an error action and labelled explicitly.
+                TextButton(
+                    onClick = { onStopLiveLocation(message) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text("Stop sharing")
                 }
             }
         }

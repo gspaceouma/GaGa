@@ -83,7 +83,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gagachat.core.model.User
 import app.gagachat.core.ui.i18n.LocalGagaStrings
 import app.gagachat.core.ui.component.GagaAvatar
+import app.gagachat.core.ui.component.MessengerQuickCircle
 import app.gagachat.core.ui.component.GagaDivider
+import app.gagachat.core.ui.component.GagaErrorState
 import app.gagachat.core.ui.component.GagaLoading
 import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.share.GagaShare
@@ -93,6 +95,7 @@ import app.gagachat.core.ui.theme.GagaTheme
 import app.gagachat.core.ui.theme.GagaGoldFill
 import app.gagachat.core.ui.theme.GagaOnGold
 import app.gagachat.core.ui.theme.GagaDimens
+import app.gagachat.core.ui.theme.MessengerTokens
 import app.gagachat.core.ui.theme.MediaLabelScrim
 import app.gagachat.core.ui.theme.GagaGreen
 import app.gagachat.core.ui.theme.GagaGreenDeep
@@ -224,6 +227,17 @@ fun ProfileRoute(
             GagaLoading(modifier = Modifier.padding(padding))
             return@GagaScaffold
         }
+        // No cached profile and the load failed: say so and offer a retry rather
+        // than rendering a header with a blank name.
+        if (user == null && state.errorMessage != null) {
+            GagaErrorState(
+                title = "Couldn't load this profile",
+                modifier = Modifier.padding(padding),
+                description = state.errorMessage,
+                onRetry = viewModel::retry,
+            )
+            return@GagaScaffold
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -265,12 +279,14 @@ fun ProfileRoute(
                     ProfileActionButton(
                         icon = Icons.Outlined.Lock,
                         label = "Privacy",
+                        gradientIndex = 1,
                         onClick = onOpenPrivacy,
                         modifier = Modifier.weight(1f),
                     )
                     ProfileActionButton(
                         icon = Icons.Outlined.Share,
                         label = "Share",
+                        gradientIndex = 2,
                         onClick = {
                             // Canonical deep-linkable URL (matches DeepLinkRouter
                             // and the QR payload). Falls back to the username
@@ -294,18 +310,21 @@ fun ProfileRoute(
                     ProfileActionButton(
                         icon = Icons.Filled.Call,
                         label = "Call",
+                        gradientIndex = 1,
                         onClick = { viewModel.startCall(false, onStartCall) },
                         modifier = Modifier.weight(1f),
                     )
                     ProfileActionButton(
                         icon = Icons.Filled.Videocam,
                         label = "Video",
+                        gradientIndex = 2,
                         onClick = { viewModel.startCall(true, onStartCall) },
                         modifier = Modifier.weight(1f),
                     )
                     ProfileActionButton(
                         icon = Icons.Outlined.Share,
                         label = "Share",
+                        gradientIndex = 3,
                         onClick = {
                             val link = GagaShare.profileLink(user?.id)
                             if (link != null) {
@@ -732,7 +751,13 @@ internal fun ProfileActionGroup(content: @Composable FlowRowScope.() -> Unit) {
     )
 }
 
-/** Compact pill action used in the profile's three-button row (reference 173846). */
+/**
+ * Messenger-style circular action used in the profile's action row.
+ *
+ * The circle carries the gradient and the label sits underneath it, matching the
+ * quick-action rail in the chat composer. The whole column is the click target
+ * so the label stays tappable and the semantics tree keeps a single node.
+ */
 @Composable
 internal fun ProfileActionButton(
     icon: ImageVector,
@@ -740,25 +765,29 @@ internal fun ProfileActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    gradientIndex: Int = 0,
 ) {
-    val container = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
-    val content = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Column(
         modifier = modifier
-            .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(container)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .heightIn(min = 84.dp)
+            .clip(RoundedCornerShape(MessengerTokens.cardRadiusDp.dp))
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = GagaDimens.space8),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(4.dp))
+        MessengerQuickCircle(
+            icon = icon,
+            contentDescription = label,
+            gradientIndex = if (primary) 0 else gradientIndex,
+            onClick = onClick,
+            size = 52.dp,
+        )
+        Spacer(Modifier.height(GagaDimens.space8))
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = content,
+            color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

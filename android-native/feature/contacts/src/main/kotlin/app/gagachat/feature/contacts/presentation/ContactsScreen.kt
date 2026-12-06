@@ -25,6 +25,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gagachat.core.ui.component.GagaAvatar
 import app.gagachat.core.ui.component.GagaEmptyState
+import app.gagachat.core.ui.component.GagaErrorState
 import app.gagachat.core.ui.component.GagaListRow
 import app.gagachat.core.ui.component.GagaLoading
 import app.gagachat.core.ui.component.GagaScaffold
@@ -103,10 +104,10 @@ fun ContactsRoute(
 
                 state.isLoading -> GagaLoading(message = "Searching\u2026")
 
-                state.error != null -> GagaEmptyState(
-                    icon = Icons.Outlined.PersonSearch,
+                state.error != null -> GagaErrorState(
                     title = "Couldn't load people",
-                    description = state.error!!,
+                    description = state.error,
+                    onRetry = viewModel::retry,
                 )
 
                 else -> GagaEmptyState(

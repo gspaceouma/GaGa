@@ -58,12 +58,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gagachat.core.model.Conversation
 import app.gagachat.core.ui.i18n.LocalGagaStrings
 import app.gagachat.core.ui.component.GagaEmptyState
+import app.gagachat.core.ui.component.GagaErrorState
 import app.gagachat.core.ui.component.GagaLoading
 import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.component.GagaSearchBar
@@ -398,6 +400,20 @@ fun HomeRoute(
             ) {
             when {
                 state.isLoading && state.conversations.isEmpty() -> GagaLoading()
+                // Nothing cached and the last sync failed: explain why instead of
+                // showing the "no conversations yet" empty state, which would be
+                // a lie. Offline gets its own copy and an explicit retry.
+                state.conversations.isEmpty() && state.hasSyncError -> {
+                    GagaErrorState(
+                        title = if (state.isOnline) "Couldn't load chats" else "You're offline",
+                        description = if (state.isOnline) {
+                            state.errorMessage ?: "Check your connection and try again."
+                        } else {
+                            "Your chats will appear as soon as you're back online."
+                        },
+                        onRetry = viewModel::refresh,
+                    )
+                }
                 visibleConversations.isEmpty() -> {
                     Column(Modifier.fillMaxSize()) {
                         GagaEmptyState(
@@ -440,7 +456,10 @@ fun HomeRoute(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = GagaDimens.space24),
+                        contentPadding = PaddingValues(
+                            top = GagaDimens.space8,
+                            bottom = GagaDimens.space24,
+                        ),
                     ) {
                         val sections = listOf("Pinned" to visibleConversations.filter { it.isPinned },
                             "Recent" to visibleConversations.filterNot { it.isPinned })
@@ -448,8 +467,19 @@ fun HomeRoute(
                             if (conversations.isNotEmpty()) {
                                 if (heading == "Pinned") {
                                     item(key = "section-$heading") {
-                                        Text("PINNED", modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            text = "PINNED",
+                                            modifier = Modifier.padding(
+                                                start = GagaDimens.space20,
+                                                end = GagaDimens.space20,
+                                                top = GagaDimens.space8,
+                                                bottom = GagaDimens.space4,
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 0.8.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                 }
                                 items(items = conversations, key = { it.id }) { conversation ->
