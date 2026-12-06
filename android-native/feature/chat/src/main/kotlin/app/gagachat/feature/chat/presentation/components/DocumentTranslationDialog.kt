@@ -200,14 +200,18 @@ private suspend fun extractPdfText(
     var descriptor: ParcelFileDescriptor? = null
     var renderer: PdfRenderer? = null
     try {
-        descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-        renderer = PdfRenderer(descriptor)
-        val pages = minOf(renderer.pageCount, MAX_PAGES)
+        val opened = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        descriptor = opened
+        // A non-null local keeps every page call smart-castable while the
+        // nullable vars above stay available to the cleanup block.
+        val pdf = PdfRenderer(opened)
+        renderer = pdf
+        val pages = minOf(pdf.pageCount, MAX_PAGES)
         onProgress(0, pages)
         val builder = StringBuilder()
         for (index in 0 until pages) {
             if (builder.length >= MAX_CHARS) break
-            val page = renderer.openPage(index)
+            val page = pdf.openPage(index)
             try {
                 // 2x scale keeps small print legible without blowing up memory.
                 val width = (page.width * 2).coerceAtLeast(1)
