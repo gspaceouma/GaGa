@@ -286,7 +286,6 @@ fun ProfileRoute(
                     ProfileActionButton(
                         icon = Icons.Outlined.Share,
                         label = "Share",
-                        gradientIndex = 3,
                         gradientIndex = 2,
                         onClick = {
                             // Canonical deep-linkable URL (matches DeepLinkRouter
@@ -325,6 +324,7 @@ fun ProfileRoute(
                     ProfileActionButton(
                         icon = Icons.Outlined.Share,
                         label = "Share",
+                        gradientIndex = 3,
                         onClick = {
                             val link = GagaShare.profileLink(user?.id)
                             if (link != null) {
