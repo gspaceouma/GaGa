@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gagachat.core.model.Conversation
 import app.gagachat.core.ui.i18n.LocalGagaStrings
 import app.gagachat.core.ui.component.GagaEmptyState
+import app.gagachat.core.ui.component.GagaErrorState
 import app.gagachat.core.ui.component.GagaLoading
 import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.component.GagaSearchBar
@@ -399,6 +400,20 @@ fun HomeRoute(
             ) {
             when {
                 state.isLoading && state.conversations.isEmpty() -> GagaLoading()
+                // Nothing cached and the last sync failed: explain why instead of
+                // showing the "no conversations yet" empty state, which would be
+                // a lie. Offline gets its own copy and an explicit retry.
+                state.conversations.isEmpty() && state.hasSyncError -> {
+                    GagaErrorState(
+                        title = if (state.isOnline) "Couldn't load chats" else "You're offline",
+                        description = if (state.isOnline) {
+                            state.errorMessage ?: "Check your connection and try again."
+                        } else {
+                            "Your chats will appear as soon as you're back online."
+                        },
+                        onRetry = viewModel::refresh,
+                    )
+                }
                 visibleConversations.isEmpty() -> {
                     Column(Modifier.fillMaxSize()) {
                         GagaEmptyState(

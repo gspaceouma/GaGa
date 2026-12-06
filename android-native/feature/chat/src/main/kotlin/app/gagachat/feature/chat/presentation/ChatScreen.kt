@@ -610,10 +610,10 @@ fun ChatRoute(
                         GagaEmptyState(
                             icon = Icons.AutoMirrored.Outlined.Chat,
                             title = if (isFiltering) "No matches" else "No messages yet",
-                            description = if (isFiltering) {
-                                "Try a different search term."
-                            } else {
-                                "Say hi to start the conversation."
+                            description = when {
+                                isFiltering -> "Try a different search term."
+                                !state.isOnline -> "You're offline. Messages you send now will deliver when you reconnect."
+                                else -> "Say hi to start the conversation."
                             },
                         )
                     } else {

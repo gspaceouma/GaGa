@@ -26,6 +26,10 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
+    /** True while the device has a usable connection; drives the offline state. */
+    val isOnline: Boolean = true,
+    /** True when the last sync failed, so an empty inbox can explain itself. */
+    val hasSyncError: Boolean = false,
     val currentUserId: String = "",
     /** Unread chat count from the whole inbox, independent of the search query. */
     val unreadConversationCount: Int = 0,
@@ -55,13 +59,19 @@ class HomeViewModel @Inject constructor(
         q to session?.userId.orEmpty()
     }
 
+    // Pair the last error with live connectivity so the inbox can distinguish
+    // "you're offline" from "the server rejected us" without a second collector.
+    private val errorWithConnectivity = combine(error, networkMonitor.isOnline) { message, online ->
+        message to online
+    }
+
     val state: StateFlow<HomeUiState> = combine(
         allInboxConversations,
         queryWithSession,
         loading,
         refreshing,
-        error,
-    ) { conversations, (q, me), isLoading, isRefreshing, errorMessage ->
+        errorWithConnectivity,
+    ) { conversations, (q, me), isLoading, isRefreshing, (errorMessage, online) ->
         val filtered = if (q.isBlank()) {
             conversations
         } else {
@@ -79,6 +89,8 @@ class HomeViewModel @Inject constructor(
             isLoading = isLoading,
             isRefreshing = isRefreshing,
             errorMessage = errorMessage,
+            isOnline = online,
+            hasSyncError = errorMessage != null,
             currentUserId = me,
             unreadConversationCount = conversations.count { !it.isArchived && it.unreadCount > 0 },
         )
