@@ -1,0 +1,52 @@
+diff --git a/.github/workflows/build-play-upload-candidate.yml b/.github/workflows/build-play-upload-candidate.yml
+index 1b7fcf1..a7493c2 100644
+--- a/.github/workflows/build-play-upload-candidate.yml
++++ b/.github/workflows/build-play-upload-candidate.yml
+@@ -158,7 +158,7 @@ jobs:
+           direct=json.loads((root/"ci/release-signing-public.json").read_text())["sha256"]
+           upload=os.environ["GAGA_PLAY_UPLOAD_SHA256"]
+           rep=subprocess.check_output([str(tools/"apksigner"),"verify","--verbose","--print-certs",str(apk)],text=True)
+-          m=re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]+)",rep)
++          m=re.search(r"certificate SHA-256 digest:\s*([0-9a-fA-F]+)",rep)
+           assert m and m.group(1)==direct, "Direct APK certificate mismatch"
+           cert=subprocess.check_output(["keytool","-printcert","-jarfile",str(aab)],text=True)
+           m=re.search(r"SHA256: ([0-9A-F:]+)",cert)
+diff --git a/.github/workflows/build-signed-candidate.yml b/.github/workflows/build-signed-candidate.yml
+index 452b1b6..21d5fd1 100644
+--- a/.github/workflows/build-signed-candidate.yml
++++ b/.github/workflows/build-signed-candidate.yml
+@@ -94,7 +94,7 @@ jobs:
+           tools=pathlib.Path(os.environ["ANDROID_HOME"])/"build-tools"/"35.0.0"
+           expected=json.loads((root/"ci/release-signing-public.json").read_text())["sha256"]
+           rep=subprocess.check_output([str(tools/"apksigner"),"verify","--verbose","--print-certs",str(apk)],text=True)
+-          match=re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]+)",rep)
++          match=re.search(r"certificate SHA-256 digest:\s*([0-9a-fA-F]+)",rep)
+           assert match and match.group(1)==expected, "APK certificate mismatch"
+           cert=subprocess.check_output(["keytool","-printcert","-jarfile",str(aab)],text=True)
+           match=re.search(r"SHA256: ([0-9A-F:]+)",cert)
+diff --git a/.github/workflows/gaga-play-ownership-verification.yml b/.github/workflows/gaga-play-ownership-verification.yml
+index e9faa55..936ac9f 100644
+--- a/.github/workflows/gaga-play-ownership-verification.yml
++++ b/.github/workflows/gaga-play-ownership-verification.yml
+@@ -107,7 +107,7 @@ jobs:
+           signed = os.environ["ADI_APK"]
+           sdk = pathlib.Path(os.environ["ANDROID_HOME"])/"build-tools"/"35.0.0"
+           raw = subprocess.check_output([str(sdk/"apksigner"),"verify","--print-certs",signed],text=True)
+-          matched = re.search(r"Signer #1 certificate SHA-256 digest:\s*([a-fA-F0-9]{64})",raw)
++          matched = re.search(r"certificate SHA-256 digest:\s*([a-fA-F0-9]{64})",raw)
+           assert matched and matched.group(1).lower()==os.environ["EXPECTED_CERT"], "Signing identity mismatch"
+           pkg = subprocess.check_output([str(sdk/"aapt"),"dump","badging",signed],text=True)
+           assert "package: name='gagachat.app'" in pkg, "Android package mismatch"
+diff --git a/.github/workflows/publish-signed-android.yml b/.github/workflows/publish-signed-android.yml
+index 659d82b..5711475 100644
+--- a/.github/workflows/publish-signed-android.yml
++++ b/.github/workflows/publish-signed-android.yml
+@@ -53,7 +53,7 @@ jobs:
+           assert apk.stat().st_size == manifest['channels']['apk']['sizeBytes']
+           tools = pathlib.Path(os.environ['ANDROID_HOME']) / 'build-tools' / '35.0.0'
+           report = subprocess.check_output([str(tools / 'apksigner'), 'verify', '--verbose', '--print-certs', str(apk)], text=True)
+-          assert re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]+)', report).group(1) == pin
++          assert re.search(r'certificate SHA-256 digest:\s*([0-9a-fA-F]+)', report).group(1).lower() == pin
+           (out / 'signature-verification.txt').write_text(report)
+           badging = subprocess.check_output([str(tools / 'aapt'), 'dump', 'badging', str(apk)], text=True)
+           assert "name='gagachat.app'" in badging and f"versionCode='{code}'" in badging and f"versionName='{version}'" in badging

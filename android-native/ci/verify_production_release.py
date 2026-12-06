@@ -39,7 +39,13 @@ def verify_signed_artifacts(apk: Path, aab: Path, version: str) -> bool:
         def output(command: list[str]) -> str:
             return subprocess.check_output(command, text=True, stderr=subprocess.STDOUT)
         apk_report = output([tool("apksigner"), "verify", "--verbose", "--print-certs", str(apk)])
-        certs = re.findall(r"Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-fA-F]+)", apk_report)
+        # apksigner changed its report format between build-tools releases. Older
+        # tools print `Signer #1 certificate SHA-256 digest: ...`; build-tools 35
+        # prints `V3.0 Signer: certificate SHA-256 digest: ...`. Matching only the
+        # first shape made this gate report "NOT PRESENT" for a correctly signed
+        # APK and blocked the 2.9.6 production release. Accept both, but keep
+        # requiring exactly one signer so a multi-signer APK still fails closed.
+        certs = re.findall(r"certificate SHA-256 digest:\s*([0-9a-fA-F]+)", apk_report)
         if len(certs) != 1 or certs[0].lower() != pin["sha256"].lower():
             return False
         output(["jarsigner", "-verify", str(aab)])

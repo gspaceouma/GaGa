@@ -93,6 +93,64 @@ class ProductionReleaseGateTests(unittest.TestCase):
             self.assertFalse(verify(valid[:3] + ["package: name='wrong.app' versionCode='73' versionName='2.7.4'"]))
             self.assertFalse(verify(valid[:3] + [f"package: name='{pin['package']}' versionCode='73' versionName='0.0.1'"]))
 
+    def test_verifier_accepts_build_tools_35_report_shape(self):
+        """Regression: build-tools 35 renamed the signer line.
+
+        apksigner used to print `Signer #1 certificate SHA-256 digest: ...`.
+        Build-tools 35 prints `V3.0 Signer: certificate SHA-256 digest: ...`.
+        The gate only matched the old shape, so a correctly signed 2.9.6 APK was
+        reported as "NOT PRESENT" and the production release was blocked.
+        """
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ci").mkdir()
+            pin = {"package": "gagachat.app", "sha256": "b" * 64}
+            (root / "ci/release-signing-public.json").write_text(json.dumps(pin))
+            cert = pin["sha256"]
+            outputs = [
+                "Verifies\nVerified using v3 scheme (APK Signature Scheme v3): true\n"
+                "Number of signers: 1\n"
+                f"V3.0 Signer: certificate SHA-256 digest: {cert}\n"
+                f"V3.0 Signer: public key SHA-256 digest: {'c' * 64}\n",
+                "jar verified.",
+                f"SHA256: {cert}",
+                f"package: name='{pin['package']}' versionCode='89' versionName='{self.VERSION}'",
+            ]
+            with patch.object(gate, "ROOT", root), patch.object(
+                gate.shutil, "which", side_effect=lambda name: name
+            ), patch.object(gate.subprocess, "check_output", side_effect=outputs):
+                self.assertTrue(
+                    gate.verify_signed_artifacts(
+                        Path("candidate.apk"), Path("candidate.aab"), self.VERSION
+                    )
+                )
+
+    def test_verifier_rejects_two_signers_in_the_new_report_shape(self):
+        """A multi-signer APK must still fail closed, not just pick the first."""
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ci").mkdir()
+            pin = {"package": "gagachat.app", "sha256": "b" * 64}
+            (root / "ci/release-signing-public.json").write_text(json.dumps(pin))
+            cert = pin["sha256"]
+            outputs = [
+                f"V3.0 Signer: certificate SHA-256 digest: {cert}\n"
+                f"V3.0 Signer: certificate SHA-256 digest: {'d' * 64}\n",
+                "jar verified.",
+                f"SHA256: {cert}",
+                f"package: name='{pin['package']}' versionCode='89' versionName='{self.VERSION}'",
+            ]
+            with patch.object(gate, "ROOT", root), patch.object(
+                gate.shutil, "which", side_effect=lambda name: name
+            ), patch.object(gate.subprocess, "check_output", side_effect=outputs):
+                self.assertFalse(
+                    gate.verify_signed_artifacts(
+                        Path("candidate.apk"), Path("candidate.aab"), self.VERSION
+                    )
+                )
+
     def test_tag_must_match_app_version(self):
         with tempfile.TemporaryDirectory() as tmp:
             location = Path(tmp)

@@ -20,7 +20,10 @@ def prepare(artifacts: pathlib.Path, apksigner: pathlib.Path, include_bundle=Fal
     pin = json.loads((ROOT / 'android-native/ci/direct-apk-signing-public.json').read_text())
     apk = artifacts / f'GaGa-{version}-release.apk'
     report = subprocess.check_output(['java', '-jar', str(apksigner), 'verify', '--verbose', '--print-certs', str(apk)], text=True)
-    assert re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]+)', report).group(1) == pin['sha256']
+    # Accept both apksigner report shapes: `Signer #1 certificate SHA-256 digest:`
+    # (older build-tools) and `V3.0 Signer: certificate SHA-256 digest:` (35+).
+    digests = re.findall(r'certificate SHA-256 digest:\s*([0-9a-fA-F]+)', report)
+    assert len(digests) == 1 and digests[0].lower() == pin['sha256'], 'APK signer does not match the pinned identity'
     selected = [apk]
     hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in selected}
     directory = ROOT / 'hosting/public/downloads/releases' / version
