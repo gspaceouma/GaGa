@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_certificate_pins  # noqa: E402  (same-directory CI guard)
 import check_integrity_pins  # noqa: E402  (same-directory CI guard)
 import check_settings_truth  # noqa: E402  (same-directory CI guard)
 
@@ -80,6 +81,12 @@ def main() -> int:
     # rotation could ship a verifier that denies every genuine install.
     failures.extend(
         f'Play Integrity pins: {problem}' for problem in check_integrity_pins.validate(ROOT)
+    )
+    # Every other guard trusts a fingerprint literal. This one re-derives those
+    # literals from the checked-in public certificates, so a pin that no
+    # certificate can produce fails here instead of shipping.
+    failures.extend(
+        f'Certificate pins: {problem}' for problem in check_certificate_pins.validate(ROOT)
     )
     for failure in failures:
         print(failure)
