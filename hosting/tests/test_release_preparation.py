@@ -30,8 +30,15 @@ class PrivateRepositoryReleaseTest(unittest.TestCase):
                 for source in ['/downloads/gaga-latest.apk', '/downloads/gaga-latest.aab', '/downloads/SHA256SUMS.txt']
             ]}}
             (root / 'firebase.json').write_text(json.dumps(config))
-            for name in ['index.html', 'download.html']:
-                (root / 'hosting/public' / name).write_text('Version 2.8.20 (build 75) 31.0 MB')
+            (root / 'hosting/public/index.html').write_text(
+                'Version 2.8.20 (build 75) <span><b>50 MB</b> file sharing</span>'
+                '<p>Share PDFs and files up to 50 MB.</p>'
+            )
+            (root / 'hosting/public/download.html').write_text(
+                'Version 2.8.20 (build 75)'
+                '<div class="meta"><span><b>31.0 MB</b></span></div>'
+                '<b>SHA-256</b><br />' + chr(10) + '        ' + 'e' * 64
+            )
             with mock.patch.object(preparation, 'ROOT', root), mock.patch.object(preparation.subprocess, 'check_output', return_value='Signer #1 certificate SHA-256 digest: ' + pin):
                 preparation.prepare(root / 'artifacts', Path('apksigner.jar'))
             manifest = json.loads(path.read_text())
@@ -47,6 +54,16 @@ class PrivateRepositoryReleaseTest(unittest.TestCase):
             self.assertNotIn('/downloads/gaga-latest.aab', redirects)
             self.assertEqual(redirects['/downloads/SHA256SUMS.txt'], '/downloads/releases/2.8.21/SHA256SUMS.txt')
             self.assertFalse(list((root / 'hosting/public').rglob('*.apk')))
+            # The download card carries the real APK size and the real checksum.
+            download = (root / 'hosting/public/download.html').read_text()
+            self.assertIn('<span><b>0.0 MB</b></span>', download)
+            self.assertIn(manifest['channels']['apk']['sha256'], download)
+            self.assertNotIn('e' * 64, download)
+            # The 50 MB file-sharing limit is a product constant, not the APK
+            # size, and must survive a release preparation untouched.
+            home = (root / 'hosting/public/index.html').read_text()
+            self.assertIn('<span><b>50 MB</b> file sharing</span>', home)
+            self.assertIn('files up to 50 MB', home)
 
     def test_bundle_publication_is_rejected_before_reading_or_signing_files(self):
         with mock.patch.object(preparation.subprocess, 'check_output') as signer:

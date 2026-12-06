@@ -71,12 +71,22 @@ def prepare(artifacts: pathlib.Path, apksigner: pathlib.Path, include_bundle=Fal
     (ROOT / 'firebase.json').write_text(json.dumps(firebase, indent=2) + '\n')
     local = dict(firebase['hosting'], public='public')
     (ROOT / 'hosting/firebase.json').write_text(json.dumps({'hosting': local}, indent=2) + '\n')
+    size_label = f'{apk.stat().st_size / 1000000:.1f} MB'
     for name in ['index.html', 'download.html']:
         path = ROOT / 'hosting/public' / name
         text = path.read_text()
         text = re.sub(r'Version \d+\.\d+\.\d+(?: \(build \d+\))?', f'Version {version} (build {code})', text)
         text = re.sub(r'"softwareVersion":"[0-9.]+"', f'"softwareVersion":"{version}"', text)
-        text = re.sub(r'(?:~)?[0-9]+(?:\.[0-9]+)? MB', f'{apk.stat().st_size / 1000000:.1f} MB', text)
+        # Only the download card carries the APK size, and it is the one size
+        # written as `<span><b>NN MB</b></span>`. The old pattern matched any
+        # `NN MB` on the page, which silently rewrote the 50 MB file-sharing
+        # limit to the APK size on every release.
+        text = re.sub(r'<span><b>[0-9.]+ MB</b></span>', f'<span><b>{size_label}</b></span>', text)
+        # The download page prints the APK checksum so a user can verify the
+        # file they just fetched. Nothing used to rewrite it, so it still named
+        # the 2.9.0 build four releases later.
+        text = re.sub(r'(<b>SHA-256</b><br />\s*\n\s*)[0-9a-fA-F]{64}',
+                      lambda m: m.group(1) + hashes[apk.name], text)
         text = text.replace('Want the newest features (GaGa Today shop + hardened wallet)?', 'Includes the latest chat, Today, QR and notification improvements.')
         text = text.replace('Download the all-features build', 'Download the same verified release')
         path.write_text(text)

@@ -141,8 +141,8 @@ class SeoSourceChecks(unittest.TestCase):
         download = read_head("download.html")
         home_app = json.loads(home.json_ld)
         download_app = json.loads(download.json_ld)
-        self.assertEqual(home_app["softwareVersion"], "2.9.5")
-        self.assertEqual(download_app["softwareVersion"], "2.9.5")
+        self.assertEqual(home_app["softwareVersion"], "2.9.6")
+        self.assertEqual(download_app["softwareVersion"], "2.9.6")
         self.assertEqual(download_app["applicationCategory"], "CommunicationApplication")
 
     def test_download_metadata_uses_messaging_and_calling_positioning(self) -> None:
