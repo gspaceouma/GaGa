@@ -40,7 +40,7 @@ EXPECTED_STATUS = {
 # The release certificate is a self-signed leaf for direct-download APKs. If it
 # ever grew CA:TRUE it could mint intermediates that inherit App Links authority
 # for gagachat.app, so the constraint is asserted rather than assumed.
-RELEASE_SUBJECT = "CN = GaGa Chat"
+RELEASE_SUBJECT = re.compile(r"CN\s*=\s*GaGa Chat")
 MIN_RSA_BITS = 4096
 
 
@@ -74,8 +74,8 @@ def _openssl_text(path: Path) -> str | None:
 
 def _structural_problems(path: Path, text: str) -> list[str]:
     problems: list[str] = []
-    if RELEASE_SUBJECT not in text:
-        problems.append(f"{path.name}: subject is not {RELEASE_SUBJECT}")
+    if not RELEASE_SUBJECT.search(text):
+        problems.append(f"{path.name}: subject has no CN=GaGa Chat")
     bits = re.search(r"Public-Key: \((\d+) bit\)", text)
     if not bits:
         problems.append(f"{path.name}: cannot read public key size")
