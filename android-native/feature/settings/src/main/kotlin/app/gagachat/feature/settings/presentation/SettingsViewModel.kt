@@ -281,7 +281,7 @@ class SettingsViewModel @Inject constructor(
         if (_state.value.privacyLoading || _state.value.privacySaving) return
         viewModelScope.launch {
             _state.update { it.copy(privacySaving = true, privacyError = null) }
-            try { settingsPreferences.savePrivacy(buildJsonObject { if (value != null) put(key, value) else put(key, flag!!) }) }
+            try { settingsPreferences.savePrivacy(buildJsonObject { if (value != null) put(key, value) else put(key, flag == true) }) }
             catch (c: CancellationException) { throw c }
             catch (e: Exception) { _state.update { it.copy(privacyError = "Privacy was not saved. Check your connection and retry.") } }
             finally { _state.update { it.copy(privacySaving = false) } }

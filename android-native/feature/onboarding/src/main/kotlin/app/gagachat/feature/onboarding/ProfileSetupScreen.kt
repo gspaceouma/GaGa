@@ -108,7 +108,7 @@ fun ProfileSetupScreen(
             if (state.error != null) {
                 Spacer(Modifier.height(GagaDimens.space12))
                 Text(
-                    text = state.error!!,
+                    text = state.error.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.fillMaxWidth(),

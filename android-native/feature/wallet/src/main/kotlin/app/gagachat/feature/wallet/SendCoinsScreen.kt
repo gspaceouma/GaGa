@@ -115,7 +115,7 @@ fun SendCoinsScreen(
 
             if (state.error != null) {
                 Text(
-                    text = state.error!!,
+                    text = state.error.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = GagaDimens.space16),

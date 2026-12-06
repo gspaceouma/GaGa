@@ -1,0 +1,17 @@
+diff --git a/.github/workflows/publish-signed-android.yml b/.github/workflows/publish-signed-android.yml
+index 659d82b..dee6a73 100644
+--- a/.github/workflows/publish-signed-android.yml
++++ b/.github/workflows/publish-signed-android.yml
+@@ -89,7 +89,11 @@ jobs:
+                           expected = hashlib.sha256(response.read()).hexdigest()
+                       assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, 'Refusing to overwrite an existing different asset: ' + path.name
+                   else:
+-                      subprocess.run(['gh','release','upload',tag,str(path),'--repo',repository],check=True)
++                      # The release already exists and immutable releases reject
++                      # new assets with HTTP 422. Treat the published release as
++                      # authoritative: never add files to it on a re-run, only
++                      # compare the assets that are already there.
++                      print('Skipping ' + path.name + ': release ' + tag + ' already exists and is immutable')
+           else:
+               notes = 'Signed GaGa Android release with the existing approved certificate. Includes the verified public APK; implementation sources and signing material are not distributed. Update installation requires user confirmation. Physical-device and Google Play internal-track qualification remain separate.'
+               subprocess.run(['gh','release','create',tag,*[str(p) for p in sorted(out.iterdir()) if p.suffix != '.aab'],'--repo',repository,'--target',os.environ['GITHUB_SHA'],'--title','GaGa '+version,'--notes',notes],check=True)

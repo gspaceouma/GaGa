@@ -130,13 +130,13 @@ internal fun TransferRequestDialog(network:String,onDismiss:()->Unit) {
     OutlinedTextField(value=amount,onValueChange={amount=it.take(40)},label={Text("Amount ($symbol)")},singleLine=true)
     Text("Native $symbol only. Token transfers and direct signing sessions are not connected.",style=MaterialTheme.typography.bodySmall)
    } else {
-    Text("${draft!!.amount} $symbol");Text("To: ${draft!!.recipient}")
+    draft?.let { d -> Text("${d.amount} $symbol");Text("To: ${d.recipient}") }
     Text("Your external wallet must verify the recipient, network, sending account, fee and total before you authorize. Opening it does not mean a transaction was sent.")
    }
    error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
   }
  },confirmButton={TextButton(onClick={
   if(draft==null) { runCatching { WalletTransferDraft(network,recipient.trim(),amount.trim()).also{it.uri()} }.onSuccess{draft=it;error=null}.onFailure{error=it.message?:"Invalid transfer"} }
-  else { runCatching { links.openUri(draft!!.uri()) }.onSuccess{onDismiss()}.onFailure{error="No compatible wallet opened. Use your wallet app directly; nothing was sent by GaGa."} }
+  else { draft?.let { d -> runCatching { links.openUri(d.uri()) }.onSuccess{onDismiss()}.onFailure{error="No compatible wallet opened. Use your wallet app directly; nothing was sent by GaGa."} } }
  }){Text(if(draft==null)"Review" else "Open external wallet")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancel")}})
 }

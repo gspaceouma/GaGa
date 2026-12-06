@@ -1,0 +1,45 @@
+diff --git a/.github/workflows/codeql.yml b/.github/workflows/codeql.yml
+index 472e9e9..f713bc1 100644
+--- a/.github/workflows/codeql.yml
++++ b/.github/workflows/codeql.yml
+@@ -46,7 +46,7 @@ jobs:
+         - language: actions
+           build-mode: none
+         - language: java-kotlin
+-          build-mode: autobuild
++          build-mode: manual
+         - language: javascript-typescript
+           build-mode: none
+         - language: python
+@@ -88,16 +88,23 @@ jobs:
+     # to build your code.
+     # ℹ️ Command-line programs to run using the OS shell.
+     # 📚 See https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun
+-    - name: Run manual build steps
++    - name: Set up JDK 21
++      if: matrix.build-mode == 'manual'
++      uses: actions/setup-java@v4
++      with:
++        distribution: temurin
++        java-version: '21'
++
++    - name: Generate public build configuration
++      if: matrix.build-mode == 'manual'
++      shell: bash
++      run: python3 android-native/ci/prepare.py
++
++    - name: Build Android sources for analysis
+       if: matrix.build-mode == 'manual'
+       shell: bash
+-      run: |
+-        echo 'If you are using a "manual" build mode for one or more of the' \
+-          'languages you are analyzing, replace this with the commands to build' \
+-          'your code, for example:'
+-        echo '  make bootstrap'
+-        echo '  make release'
+-        exit 1
++      working-directory: android-native
++      run: ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx3g assembleDebug -x lint -x test
+ 
+     - name: Perform CodeQL Analysis
+       uses: github/codeql-action/analyze@v4

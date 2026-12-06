@@ -128,10 +128,11 @@ class SupabaseRealtimeClient @Inject constructor(
                 // user JWT. The old code sent cached/empty access_token values,
                 // producing repeated MalformedJWT errors on the Realtime socket.
                 val token = runCatching { authenticatedAccessToken() }.getOrNull()
-                if (isCompactJwt(token)) {
+                    ?.takeIf(::isCompactJwt)
+                if (token != null) {
                     runCatching {
                         session.send(Frame.Text(if (topic in broadcastTopics)
-                            joinBroadcastMessage(topic, token!!) else joinMessage(topic, token!!)))
+                            joinBroadcastMessage(topic, token) else joinMessage(topic, token)))
                     }
                 } else {
                     logger.w(TAG, "Skipping Realtime join until authentication is available")
@@ -167,8 +168,9 @@ class SupabaseRealtimeClient @Inject constructor(
         if (session != null) {
             currentScope.launch {
                 val token = runCatching { tokenRefresher.ensureFresh() }.getOrNull()
-                if (isCompactJwt(token)) {
-                    runCatching { session.send(Frame.Text(joinBroadcastMessage(topic, token!!))) }
+                    ?.takeIf(::isCompactJwt)
+                if (token != null) {
+                    runCatching { session.send(Frame.Text(joinBroadcastMessage(topic, token))) }
                 } else {
                     logger.w(TAG, "Skipping call-signaling join without a valid access token")
                 }
@@ -280,7 +282,8 @@ class SupabaseRealtimeClient @Inject constructor(
                     logger.w(TAG, "Realtime authentication refresh unavailable", error)
                     null
                 }
-                if (!isCompactJwt(initialToken)) {
+                val token = initialToken?.takeIf(::isCompactJwt)
+                if (token == null) {
                     // Do not open sockets with absent/invalid user credentials.
                     // Reconnect is also triggered on login by RealtimeCoordinator.
                     _events.tryEmit(RealtimeEvent.ConnectionError("Realtime authentication unavailable"))
@@ -299,7 +302,7 @@ class SupabaseRealtimeClient @Inject constructor(
                     // Join all currently active topics.
                     activeTopics.toList().forEach { topic ->
                         session.send(Frame.Text(if (topic in broadcastTopics)
-                            joinBroadcastMessage(topic, initialToken!!) else joinMessage(topic, initialToken!!)))
+                            joinBroadcastMessage(topic, token) else joinMessage(topic, token)))
                     }
                     // Heartbeat loop. `session` is a CoroutineScope, so the
                     // heartbeat is scoped to the lifetime of the connection.
@@ -307,13 +310,13 @@ class SupabaseRealtimeClient @Inject constructor(
                         while (isActive) {
                             delay(25_000)
                             session.send(Frame.Text(heartbeatMessage()))
-                            val token = authenticatedAccessToken()
-                            check(isCompactJwt(token)) { "Realtime access token unavailable" }
+                            val token = authenticatedAccessToken()?.takeIf(::isCompactJwt)
+                            checkNotNull(token) { "Realtime access token unavailable" }
                             activeTopics.toList().forEach { topic ->
                                 session.send(Frame.Text(buildJsonObject {
                                     put("topic", wireTopic(topic))
                                     put("event", "access_token")
-                                    putJsonObject("payload") { put("access_token", token!!) }
+                                    putJsonObject("payload") { put("access_token", token) }
                                     put("ref", refCounter.incrementAndGet().toString())
                                 }.toString()))
                             }

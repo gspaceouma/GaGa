@@ -86,7 +86,7 @@ Either:
 
 1. Paste the diff above into `.github/workflows/codeql.yml` in the GitHub web
    editor and commit to `main`; or
-2. Apply the standalone patch (`codeql-manual-build.patch`) with
+2. Apply the standalone patch (`patches/0002-codeql-java-kotlin-manual-build.patch`) with
    `git apply codeql-manual-build.patch` from a machine whose credentials carry
    the `workflows` scope.
 

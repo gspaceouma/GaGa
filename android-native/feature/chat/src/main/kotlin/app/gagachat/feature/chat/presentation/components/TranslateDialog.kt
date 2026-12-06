@@ -106,6 +106,7 @@ fun TranslateDialog(
                     }
                 }
 
+                val translated = state.result
                 when {
                     state.loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -145,8 +146,8 @@ fun TranslateDialog(
                             onClick = { viewModel.translate(originalText) },
                         ) { Text("Try again") }
                     }
-                    state.result != null -> {
-                        val result = state.result!!
+                    translated != null -> {
+                        val result = translated
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 Icons.Outlined.CheckCircle,

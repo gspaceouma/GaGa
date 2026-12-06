@@ -76,7 +76,7 @@ internal fun SecureViewOncePhotoDialog(message: Message, owner: String?, onDismi
                         try {
                             bytes = openPhoto()
                             val decoded = withContext(Dispatchers.Default) {
-                                val data = bytes!!
+                                val data = bytes ?: error("Photo unavailable")
                                 val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                                 BitmapFactory.decodeByteArray(data, 0, data.size, options)
                                 require(options.outWidth > 0 && options.outHeight > 0)
