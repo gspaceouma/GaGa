@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -59,8 +62,8 @@ import app.gagachat.core.model.CallSession
 import app.gagachat.core.model.CallStatus
 import app.gagachat.core.model.CallType
 import app.gagachat.core.ui.component.GagaAvatar
-import app.gagachat.core.ui.component.GagaDivider
 import app.gagachat.core.ui.component.GagaEmptyState
+import app.gagachat.core.ui.theme.MessengerTokens
 import app.gagachat.core.ui.component.GagaErrorState
 import app.gagachat.core.ui.component.GagaLoading
 import app.gagachat.core.ui.component.GagaScaffold
@@ -152,7 +155,7 @@ fun CallHistoryRoute(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space8),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(MessengerTokens.cardRadiusDp.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 Row(
@@ -251,7 +254,6 @@ fun CallHistoryRoute(
                                         upcoming = scheduleStore.remove(scheduled.id)
                                     },
                                 )
-                                GagaDivider()
                             }
                         }
                         sections.forEach { (label, calls) ->
@@ -267,7 +269,6 @@ fun CallHistoryRoute(
                                     onDelete = { pendingDelete = call.id },
                                     onDetails = { pendingDetails = call },
                                 )
-                                GagaDivider()
                             }
                         }
                     }
@@ -361,11 +362,29 @@ internal fun CallHistoryRow(
         else -> MaterialTheme.colorScheme.primary
     }
 
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GagaDimens.space12, vertical = 3.dp)
+            .shadow(
+                elevation = if (missed) 2.dp else 1.dp,
+                shape = RoundedCornerShape(MessengerTokens.cardRadiusDp.dp),
+            )
+            .clip(RoundedCornerShape(MessengerTokens.cardRadiusDp.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(MessengerTokens.cardRadiusDp.dp),
+        color = if (missed) {
+            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        tonalElevation = 0.dp,
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(start = GagaDimens.space16, end = GagaDimens.space4, top = 8.dp, bottom = 8.dp),
+            .heightIn(min = 68.dp)
+            .padding(start = GagaDimens.space12, end = GagaDimens.space4, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GagaAvatar(
@@ -416,6 +435,7 @@ internal fun CallHistoryRow(
                 DropdownMenuItem(text = { Text("Remove record") }, onClick = { menu = false; onDelete() })
             }
         }
+    }
     }
 }
 

@@ -9,11 +9,22 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -22,6 +33,8 @@ import app.gagachat.core.model.Message
 import app.gagachat.core.model.MessageType
 import app.gagachat.core.ui.component.GagaAvatar
 import app.gagachat.core.ui.component.GagaSearchBar
+import app.gagachat.core.ui.component.MessengerPillButton
+import app.gagachat.core.ui.theme.MessengerTokens
 import app.gagachat.feature.chat.presentation.AttachmentBrowserViewModel
 import app.gagachat.feature.chat.presentation.contactSections
 import app.gagachat.feature.chat.presentation.reusableAttachments
@@ -62,9 +75,13 @@ fun AttachmentBrowserSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().heightIn(max = 620.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Select file", style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(onClick = onScanDocument, modifier = Modifier.fillMaxWidth()) {
-                Text("Scan document · multi-page PDF")
-            }
+            MessengerPillButton(
+                text = "Scan document · multi-page PDF",
+                icon = Icons.Outlined.DocumentScanner,
+                filled = false,
+                onClick = onScanDocument,
+                modifier = Modifier.fillMaxWidth(),
+            )
             ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
                 listOf("Chat", "Favorites", "Gallery", "Phone files").forEachIndexed { index, title ->
                     Tab(selected = tab == index, onClick = { tab = index; selected = null }, text = { Text(title) })
@@ -78,20 +95,108 @@ fun AttachmentBrowserSheet(
                     Text(it); TextButton(onClick = { if (tab == 0) viewModel.retryFiles() else viewModel.refresh() }) { Text("Retry") }
                 }
                 LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 80.dp, max = 300.dp)) {
-                    if (rows.isEmpty()) item { Text("No matching files", Modifier.padding(16.dp)) }
+                    if (rows.isEmpty()) {
+                        item {
+                            // An empty file list is a real state, not a blank panel.
+                            Column(
+                                Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.FolderOff,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                Text(
+                                    if (query.isNotBlank()) "No files match this search" else "No files yet",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    if (query.isNotBlank()) {
+                                        "Try a different name or clear the search."
+                                    } else if (tab == 0) {
+                                        "Documents and audio you share in chats appear here."
+                                    } else {
+                                        "Attachments you save from chats appear here."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                     items(rows, key = { it.serverMessageId ?: it.localId }) { message ->
-                        ListItem(headlineContent = { Text(message.text?.takeIf { it.isNotBlank() } ?: "Attachment", maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            supportingContent = { Text(message.type.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                            trailingContent = { RadioButton(selected = selected?.localId == message.localId, onClick = { selected = message }) },
-                            modifier = Modifier.clickable { selected = message })
+                        val isSelected = selected?.localId == message.localId
+                        Surface(
+                            shape = RoundedCornerShape(MessengerTokens.cardRadiusDp.dp),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable { selected = message }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    attachmentIcon(message.type),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        message.text?.takeIf { it.isNotBlank() } ?: "Attachment",
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                                    )
+                                    Text(
+                                        message.type.name.lowercase().replaceFirstChar { it.uppercase() },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                RadioButton(selected = isSelected, onClick = { selected = message })
+                            }
+                        }
                     }
                     if (tab == 0 && hasMoreFiles) item {
-                        TextButton(enabled = !filesLoading, onClick = { viewModel.loadMoreFiles() }) { Text("Load more") }
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (filesLoading) {
+                                CircularProgressIndicator(Modifier.size(24.dp))
+                            } else {
+                                TextButton(onClick = { viewModel.loadMoreFiles() }) { Text("Load more") }
+                            }
+                        }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Button(enabled = selected != null, onClick = { selected?.let(onSend) }) { Text("Send selected item") }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MessengerPillButton(
+                        text = "Cancel",
+                        filled = false,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MessengerPillButton(
+                        text = if (selected != null) "Send 1 item" else "Send",
+                        icon = Icons.AutoMirrored.Filled.Send,
+                        enabled = selected != null,
+                        onClick = { selected?.let(onSend) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             } else {
                 Text(if (tab == 2) "Choose photos to review, edit and caption before sending." else "Choose a document from your phone. You can review it before sending.", Modifier.padding(vertical = 20.dp))
@@ -99,6 +204,15 @@ fun AttachmentBrowserSheet(
             }
         }
     }
+}
+
+/** Per-type icon so a file row is scannable without reading the label. */
+private fun attachmentIcon(type: MessageType): androidx.compose.ui.graphics.vector.ImageVector = when (type) {
+    MessageType.IMAGE -> Icons.Outlined.Image
+    MessageType.VIDEO -> Icons.Outlined.Videocam
+    MessageType.AUDIO -> Icons.Outlined.AudioFile
+    MessageType.LOCATION -> Icons.Outlined.LocationOn
+    else -> Icons.Outlined.InsertDriveFile
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

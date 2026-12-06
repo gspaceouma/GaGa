@@ -105,6 +105,9 @@ real chunk progress (`part 2 of 5`) instead of an indefinite spinner.
 | Location share dialog + live-location card | Adopted |
 | Translation dialog + document progress | Adopted |
 | Wallet hero, actions, setup, rewards, cards, activity | Adopted |
+| Attachment browser (file cards, scan pill, send footer) | Adopted |
+| Profile action row (circular gradient actions) | Adopted |
+| Call history rows (floating cards, missed tint) | Adopted |
 | Floating pill nav | Available, not wired (duplicate nav) |
 
 ## Adding a new screen
