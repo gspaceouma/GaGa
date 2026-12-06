@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.ChevronRight
 import kotlinx.coroutines.launch
 import app.gagachat.feature.chat.presentation.mediaActionMessage
@@ -102,6 +103,7 @@ fun MediaViewerOverlay(
     var failure by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Uri?>(null) }
     var extracting by remember { mutableStateOf<Uri?>(null) }
+    var translatingDoc by remember { mutableStateOf<java.io.File?>(null) }
     fun withFile(action: (java.io.File) -> Unit) {
         if (busy) return
         busy = true
@@ -168,6 +170,23 @@ fun MediaViewerOverlay(
                         )
                     }
                 }
+                if (message.type == MessageType.FILE) {
+                    MessengerToolRailButton(
+                        icon = Icons.Outlined.Translate,
+                        label = "Translate document",
+                        enabled = !busy,
+                        onClick = {
+                            withFile { file ->
+                                if (isTranslatableDocument(file.name)) {
+                                    translatingDoc = file
+                                } else {
+                                    failure = "Only PDF documents can be translated on this " +
+                                        "device. Open other formats in another app."
+                                }
+                            }
+                        },
+                    )
+                }
                 MessengerToolRailButton(
                     icon = Icons.Filled.Download,
                     label = "Save to device",
@@ -212,6 +231,7 @@ fun MediaViewerOverlay(
         onAllMedia = onAllMedia?.let { callback -> { actions = false; callback() } })
     editing?.let { uri -> PhotoEditorDialog(uri, onSave = { edited -> editing = null; onEditCopy?.invoke(edited) }, onDismiss = { editing = null }) }
     extracting?.let { uri -> ImageTextDialog(uri, onDismiss = { extracting = null }) }
+    translatingDoc?.let { file -> DocumentTranslationDialog(file, onDismiss = { translatingDoc = null }) }
     DocumentSaveOverlay(state = saver.state, onDismiss = saver::dismiss)
     DocumentOpenOverlay(state = opener.state, onDismiss = opener::dismiss)
     failure?.let { text -> AlertDialog(onDismissRequest = { failure = null }, text = { Text(text) }, confirmButton = { TextButton(onClick = { failure = null }) { Text("OK") } }) }
