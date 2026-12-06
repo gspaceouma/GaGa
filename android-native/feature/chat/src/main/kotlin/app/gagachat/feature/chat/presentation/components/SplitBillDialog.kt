@@ -60,14 +60,14 @@ fun SplitBillDialog(
                         }
                     }
                 }
-                if (valid) {
-                    val per = totalMinor!! / selected.size
+                if (valid && totalMinor != null) {
+                    val per = totalMinor / selected.size
                     Text("About ${DailyMoney.format(per)} $currency each", style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
         confirmButton = {
-            TextButton(enabled = valid, onClick = { onCreate(title.trim(), totalMinor!!, currency, selected.toList()) }) { Text("Create split") }
+            TextButton(enabled = valid, onClick = { totalMinor?.let { onCreate(title.trim(), it, currency, selected.toList()) } }) { Text("Create split") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

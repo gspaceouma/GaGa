@@ -326,7 +326,7 @@ fun FileReviewDialog(uri: Uri, kind: String, recipient: String, onDismiss: () ->
             Text("Maximum ${limit / (1024 * 1024)} MB")
             if (checking) Text("Checking file access…")
             else if (!readable) Text("This file is unavailable. Cancel and select it again.")
-            if (size != null && size!! > limit) Text("This file exceeds the upload limit.", color = MaterialTheme.colorScheme.error)
-        } }, confirmButton = { Button(onClick = onSend, enabled = readable && !checking && (size == null || size!! <= limit)) { Text("Send") } },
+            if ((size ?: 0L) > limit) Text("This file exceeds the upload limit.", color = MaterialTheme.colorScheme.error)
+        } }, confirmButton = { Button(onClick = onSend, enabled = readable && !checking && (size ?: 0L) <= limit) { Text("Send") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }

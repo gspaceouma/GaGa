@@ -1497,7 +1497,7 @@ private fun LocationContent(message: Message) {
         // 220dp budget the layout test enforces, and a tap opens the full
         // LocationMapViewerDialog where real navigation happens.
         Box(Modifier.fillMaxWidth().height(80.dp).clickable(enabled = hasCoords, onClick = openMap)) {
-            if (hasCoords) GagaTiledMap(lat!!, lng!!, 16, null, Modifier.fillMaxSize())
+            if (lat != null && lng != null) GagaTiledMap(lat, lng, 16, null, Modifier.fillMaxSize())
             else Text("Location unavailable", Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 2.dp, top = 2.dp),
@@ -1522,7 +1522,7 @@ private fun LocationContent(message: Message) {
             TextButton(onClick = directions, enabled = hasCoords, modifier = Modifier.weight(1f)) { Text("Directions") }
         }
     }
-    if (showMapDetails && hasCoords) LocationMapViewerDialog(placeLabel, lat!!, lng!!) { showMapDetails = false }
+    if (showMapDetails && lat != null && lng != null) LocationMapViewerDialog(placeLabel, lat, lng) { showMapDetails = false }
 }
 
 /** Shared identity opens a deliberate contact detail flow; never auto-adds anyone. */
@@ -1867,7 +1867,7 @@ private fun LiveLocationContent(
                     }
                 },
         ) {
-            if (hasCoords) GagaTiledMap(lat!!, lng!!, 16, null, Modifier.fillMaxSize())
+            if (lat != null && lng != null) GagaTiledMap(lat, lng, 16, null, Modifier.fillMaxSize())
             else Text("Location unavailable", Modifier.padding(12.dp))
             Surface(
                 color = when (freshness) {

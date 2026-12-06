@@ -292,7 +292,7 @@ private fun SearchTab(
             state.isSearching -> GagaLoading()
 
             state.error != null -> GagaStateHost(
-                state = ScreenState.Error(state.error!!, retryable = true),
+                state = ScreenState.Error(state.error.orEmpty(), retryable = true),
                 onRetry = { onQueryChange(state.query) },
             ) { }
 

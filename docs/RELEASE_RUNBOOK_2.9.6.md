@@ -87,7 +87,7 @@ assets. `check_public_surface.py` should then report `update-manifest` and
 
 `Analyze (java-kotlin)` fails on `main` and on every branch. CodeQL's
 `java-kotlin` autobuild cannot resolve the Android SDK in that job. The fix is
-in `codeql-manual-build.patch` and is explained in
+in `patches/0002-codeql-java-kotlin-manual-build.patch` and is explained in
 `docs/CODEQL_JAVA_KOTLIN_FIX.md`; it cannot be pushed from an agent session
 because the token lacks the `workflows` scope.
 

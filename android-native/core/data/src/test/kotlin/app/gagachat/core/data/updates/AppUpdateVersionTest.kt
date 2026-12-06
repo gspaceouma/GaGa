@@ -55,7 +55,7 @@ class AppUpdateVersionTest {
     @Test fun apkChannelOverHttpsIsInAppInstallable() {
         val update = update(
             channel = GaGaUpdate.CHANNEL_APK,
-            url = "https://github.com/omarouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
+            url = "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
         )
         assertTrue(update.isInAppInstallable)
     }
@@ -73,21 +73,21 @@ class AppUpdateVersionTest {
     @Test fun immutableReleaseUrlIsNotAMutableAlias() {
         assertFalse(
             GaGaUpdate.isMutableDownloadAlias(
-                "https://github.com/omarouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
+                "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
             ),
         )
-        assertFalse(GaGaUpdate.isMutableDownloadAlias("https://github.com/omarouma/GaGa/releases/latest"))
+        assertFalse(GaGaUpdate.isMutableDownloadAlias("https://github.com/gspaceouma/GaGa/releases/latest"))
     }
 
     @Test fun httpsUrlThatIsNotAnApkIsNotInAppInstallable() {
-        val update = update(channel = GaGaUpdate.CHANNEL_APK, url = "https://github.com/omarouma/GaGa/releases/latest")
+        val update = update(channel = GaGaUpdate.CHANNEL_APK, url = "https://github.com/gspaceouma/GaGa/releases/latest")
         assertFalse(update.isInAppInstallable)
     }
 
     @Test fun apkUrlWithQueryStringIsStillInstallable() {
         val update = update(
             channel = GaGaUpdate.CHANNEL_APK,
-            url = "https://github.com/omarouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk?download=1",
+            url = "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk?download=1",
         )
         assertTrue(update.isInAppInstallable)
     }
@@ -145,12 +145,27 @@ class AppUpdateVersionTest {
     @Test fun githubReleasesPageIsAnAllowedDestination() {
         // Regression: the update screen used to accept only play.google.com and
         // gagachat.app, so the APK fallback button did nothing at all.
-        assertTrue(AppUpdateRepository.isAllowedDestination("https://github.com/omarouma/GaGa/releases/latest"))
+        assertTrue(AppUpdateRepository.isAllowedDestination("https://github.com/gspaceouma/GaGa/releases/latest"))
         assertTrue(
+            AppUpdateRepository.isAllowedDestination(
+                "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
+            ),
+        )
+    }
+
+    @Test fun retiredRepositoryOwnerIsRejected() {
+        // Regression: the fallback destination and the allow-list both kept the
+        // retired `omarouma` owner long after the repository moved to
+        // `gspaceouma`. An APK install tapping "Open official download" landed on
+        // a 404, and the correct URL was rejected by the allow-list. Neither the
+        // retired owner nor any other account may be treated as first-party.
+        assertFalse(AppUpdateRepository.isAllowedDestination("https://github.com/omarouma/GaGa/releases/latest"))
+        assertFalse(
             AppUpdateRepository.isAllowedDestination(
                 "https://github.com/omarouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
             ),
         )
+        assertTrue(AppUpdateRepository.isAllowedDestination("https://github.com/gspaceouma/GaGa/releases/latest"))
     }
 
     @Test fun firstPartyDestinationsAreAllowed() {
@@ -160,7 +175,7 @@ class AppUpdateVersionTest {
     }
 
     @Test fun lookalikeAndThirdPartyDestinationsAreRejected() {
-        assertFalse(AppUpdateRepository.isAllowedDestination("https://github.com.evil.example/omarouma/GaGa/releases/latest"))
+        assertFalse(AppUpdateRepository.isAllowedDestination("https://github.com.evil.example/gspaceouma/GaGa/releases/latest"))
         assertFalse(AppUpdateRepository.isAllowedDestination("https://evil.example/gagachat.app"))
         assertFalse(AppUpdateRepository.isAllowedDestination("http://gagachat.app/download.html"))
         assertFalse(AppUpdateRepository.isAllowedDestination("https://notgagachat.app/"))
@@ -210,7 +225,7 @@ class AppUpdateVersionTest {
 
     private companion object {
         const val APK_URL =
-            "https://github.com/omarouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk"
+            "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk"
     }
 
     private fun update(channel: String, url: String) = GaGaUpdate(

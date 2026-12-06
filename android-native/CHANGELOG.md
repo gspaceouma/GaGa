@@ -59,6 +59,21 @@ installs upgrade in place with no migration. Same production signing key as
   version it checked, so after a bump it would have kept validating the previous
   release's checksum file. It now derives the version from the committed
   manifest.
+- **In-app updater still named the retired repository owner.** The 2.9.6 URL
+  sweep missed `AppUpdateRepository.kt`, whose browser fallback and destination
+  allow-list still used `omarouma/GaGa`. An APK install tapping "Open official
+  download" landed on a 404, and the correct `gspaceouma` URL was rejected by the
+  allow-list. Both now name the current owner, and a regression test forbids the
+  retired one.
+- **Unchecked `!!` in release paths.** The Realtime client, view-once photo
+  dialog and send path, location bubbles, translation dialog, split-bill dialog,
+  attachment review, external-wallet review and the error banners of several
+  screens used `!!` on values that are nullable by design. Each is now a
+  non-null local, a `?.let`, or a graceful fallback, so a transient null cannot
+  crash the app.
+- **Stale website version.** The homepage and download page advertised
+  `2.9.2 (build 85)` in both visible text and JSON-LD while the released build
+  was `2.9.5 (build 88)`. Both now match the committed update manifest.
 
 ## [2.9.5] — versionCode 88
 

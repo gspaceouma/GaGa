@@ -124,7 +124,7 @@ fun EditProfileScreen(
             if (state.error != null) {
                 Spacer(Modifier.height(GagaDimens.space12))
                 Text(
-                    text = state.error!!,
+                    text = state.error.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.fillMaxWidth(),

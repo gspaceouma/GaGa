@@ -755,7 +755,7 @@ class ChatViewModel @Inject constructor(
                 bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use { app.gagachat.core.network.rest.ViewOncePhotoApi.readPhotoBytes(it) }
                 } ?: error("Photo unavailable")
-                viewOnceApi.send(owner, conversationId, id, mime, bytes!!)
+                viewOnceApi.send(owner, conversationId, id, mime, bytes ?: error("Photo unavailable"))
                 if (owner == currentUserId) {
                     pendingViewOnce = null
                     notice.value = "View-once photo sent"
