@@ -214,8 +214,22 @@ class AppUpdateRepository @Inject constructor(
         return if (playInstalled) GaGaUpdate.CHANNEL_PLAY else GaGaUpdate.CHANNEL_APK
     }
 
+    /**
+     * Tries each manifest location in order and returns the first usable body.
+     * A host that does not resolve, times out or answers non-200 is skipped
+     * rather than ending the check, because the two locations serve the same
+     * `hosting/public` tree and either one is authoritative.
+     */
     private fun fetchManifest(): String? {
-        val connection = (URL(MANIFEST_URL).openConnection() as HttpURLConnection).apply {
+        for (url in MANIFEST_URLS) {
+            val body = runCatching { fetchManifestFrom(url) }.getOrNull()
+            if (body != null) return body
+        }
+        return null
+    }
+
+    private fun fetchManifestFrom(url: String): String? {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 5_000
             readTimeout = 5_000
@@ -274,6 +288,22 @@ class AppUpdateRepository @Inject constructor(
         private const val CHECK_INTERVAL_MS = 3 * 60 * 60 * 1000L
         private const val MAX_MANIFEST_BYTES = 32_768
         const val MANIFEST_URL = "https://gagachat.app/app-updates/android.json"
+
+        /**
+         * Manifest locations in priority order.
+         *
+         * The custom domain is canonical, but `gagachat.app` currently publishes
+         * no A or AAAA record, so a client that only ever tried it would answer
+         * "Couldn't reach the update server" for every user on every check. The
+         * Firebase Hosting default domain serves the same `hosting/public` tree
+         * and resolves today, so it is the fallback. Both are first-party HTTPS
+         * URLs on the same immutable path, and the manifest they return is
+         * verified the same way, so trusting the fallback adds no new authority.
+         */
+        val MANIFEST_URLS: List<String> = listOf(
+            MANIFEST_URL,
+            "https://oumaga-chat-app.web.app/app-updates/android.json",
+        )
         private const val PLAY_PACKAGE = "com.android.vending"
         private const val PLAY_DESTINATION = "https://play.google.com/store/apps/details?id=gagachat.app"
 
