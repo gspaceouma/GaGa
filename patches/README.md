@@ -16,6 +16,7 @@ Apply them from a checkout whose credentials carry the `workflows` scope:
 git apply patches/0001-publish-workflow-immutable-release-idempotency.patch
 git apply patches/0002-codeql-java-kotlin-manual-build.patch
 git apply patches/0003-apksigner-report-format.patch
+git apply patches/0004-pin-apksigner-and-derived-report.patch
 git add .github/workflows
 git commit -m "Fix CodeQL build, immutable-release re-run, apksigner report format"
 ```
@@ -41,13 +42,13 @@ runs `assembleDebug -x lint -x test`. See `docs/CODEQL_JAVA_KOTLIN_FIX.md`.
 ## 0003 — apksigner report format
 
 `apksigner verify --print-certs` changed its output between build-tools
-releases. Older tools print:
+releases. Build-tools 35 prints:
 
 ```
 Signer #1 certificate SHA-256 digest: <hex>
 ```
 
-Build-tools 35, which every release workflow pins, prints:
+Build-tools 36 and later print:
 
 ```
 V3.0 Signer: certificate SHA-256 digest: <hex>
@@ -63,3 +64,30 @@ the line, `certificate SHA-256 digest:`, in
 The same defect was fixed directly in `android-native/ci/verify_production_release.py`,
 `hosting/prepare_android_release.py` and `hosting/deploy_verified_release.py`,
 because those files are not workflows and could be committed normally.
+
+## 0004 — pin apksigner and compare the derived report by identity
+
+`android-repair.yml` chose its signer with
+`find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1`, i.e. the
+highest build-tools present on the runner image. `publish-signed-android.yml`
+pins `build-tools/35.0.0`. The two therefore disagreed whenever the runner image
+shipped a newer build-tools, and because the two versions render the report
+differently (see 0003), the report written at signing time was not byte-equal to
+the report the publish job regenerated.
+
+That mismatch is what actually failed run
+[47703959214](https://github.com/gspaceouma/GaGa/actions/runs/47703959214):
+`AssertionError: Refusing to overwrite an existing different asset:
+signature-verification.txt`. The APK itself was correct — the same run's verify
+step passed and the published report names the pinned digest
+`c8c02d08…4a1d91`.
+
+The patch makes two changes:
+
+1. `android-repair.yml` pins `"$ANDROID_HOME/build-tools/35.0.0/apksigner"`, so
+   the tool that signs is the tool the verifier expects.
+2. `publish-signed-android.yml` treats `signature-verification.txt` as a
+   rendering rather than a build artifact: it asserts the published file names
+   the pinned certificate instead of requiring byte equality. This is what lets
+   an already-published release re-publish successfully, which the 2.9.6 release
+   needs because its report was written by build-tools 36.
