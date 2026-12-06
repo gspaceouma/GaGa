@@ -120,6 +120,22 @@ class ProfileViewModel @Inject constructor(
 
     fun consumeError() = _state.update { it.copy(errorMessage = null) }
 
+    /**
+     * Retry the profile load after a failure. The cached row (if any) is kept so
+     * the screen never flashes empty while the refresh is in flight.
+     */
+    fun retry() {
+        _state.update { it.copy(isLoading = it.user == null, errorMessage = null) }
+        viewModelScope.launch {
+            when (val result = userRepository.refreshUser(userId)) {
+                is AppResult.Failure -> _state.update {
+                    it.copy(errorMessage = result.error.toUserMessage(), isLoading = false)
+                }
+                else -> _state.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
     fun consumeCoverError() = _state.update { it.copy(coverUploadError = null) }
 
     /**

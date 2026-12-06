@@ -85,6 +85,7 @@ import app.gagachat.core.ui.i18n.LocalGagaStrings
 import app.gagachat.core.ui.component.GagaAvatar
 import app.gagachat.core.ui.component.MessengerQuickCircle
 import app.gagachat.core.ui.component.GagaDivider
+import app.gagachat.core.ui.component.GagaErrorState
 import app.gagachat.core.ui.component.GagaLoading
 import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.share.GagaShare
@@ -224,6 +225,17 @@ fun ProfileRoute(
         val user = state.user
         if (state.isLoading && user == null) {
             GagaLoading(modifier = Modifier.padding(padding))
+            return@GagaScaffold
+        }
+        // No cached profile and the load failed: say so and offer a retry rather
+        // than rendering a header with a blank name.
+        if (user == null && state.errorMessage != null) {
+            GagaErrorState(
+                title = "Couldn't load this profile",
+                modifier = Modifier.padding(padding),
+                description = state.errorMessage,
+                onRetry = viewModel::retry,
+            )
             return@GagaScaffold
         }
         Column(

@@ -187,6 +187,12 @@ class ContactsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Re-runs the current search after a failure. Blank queries fall back to the
+     * local cache, so this is safe to expose as the error state's Retry action.
+     */
+    fun retry() = onQueryChange(_state.value.query)
+
     fun onQueryChange(value: String) {
         _state.update { it.copy(query = value, error = null) }
         searchJob?.cancel()
