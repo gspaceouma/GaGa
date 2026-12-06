@@ -91,9 +91,19 @@ each. `index.html` and `download.html` read `Version 2.9.6 (build 89)`.
 ## What is still not done
 
 - **Hosting has not been deployed.** `deploy_verified_release.py` needs a
-  Google-signed publisher identity token; this session has no such credential.
-  The source is correct and committed; the live site changes when an owner runs
-  that script.
+  Google-signed publisher identity token; this session has no such credential,
+  and there is no Firebase CLI or hosting workflow in the repository. The source
+  is correct and committed; the live site changes when an owner runs that
+  script. `https://oumaga-chat-app.web.app/app-updates/android.json` still
+  serves 2.9.5 / 88, so the updater will not offer 2.9.6 until then.
+- **`gagachat.app` publishes no DNS records.** A public resolver answers
+  `NOERROR` with an empty answer section for both `A` and `AAAA`, so the
+  canonical manifest URL the client used to hardcode was unreachable and every
+  update check ended in "Couldn't reach the update server". `MANIFEST_URLS` now
+  falls back to the Firebase Hosting default domain, which resolves and serves
+  the same tree. Pointing the domain at Firebase Hosting
+  (`199.36.158.100`, per `ci/check_public_surface.py`) is still an owner DNS
+  operation.
 - **`publish-signed-android.yml` still fails on `main` until `patches/0003` and
   `0004` are applied.** 0003 fixes the report-shape regex; 0004 fixes the
   derived-report comparison that fails today with "Refusing to overwrite an
