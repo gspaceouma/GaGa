@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.gagachat.core.data.preferences.ExpandedSettingsPreferences
 import app.gagachat.core.data.preferences.SettingsCenterPreferences
 import app.gagachat.core.data.preferences.SettingsEffects
+import app.gagachat.sync.outbox.OutboxScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,7 @@ data class SettingsCenterState(
 class SettingsCenterViewModel @Inject constructor(
     private val prefs: ExpandedSettingsPreferences,
     private val facade: SettingsCenterPreferences,
+    private val outboxScheduler: OutboxScheduler,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsCenterState())

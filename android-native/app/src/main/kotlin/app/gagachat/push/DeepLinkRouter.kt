@@ -31,7 +31,16 @@ import app.gagachat.feature.calls.navigation.CallRoutes
 object DeepLinkRouter {
 
     private const val SCHEME = "gagachat"
-    private const val WEB_HOST = "gagachat.app"
+
+    /**
+     * Hosts that serve the same App Links + `assetlinks.json`.
+     *
+     * `gagachat.app` is the branded production host. `oumaga-chat-app.web.app`
+     * is the Firebase Hosting origin and is always reachable even while the
+     * custom domain's DNS is broken, so deep links and auth callbacks keep
+     * working during a domain outage instead of silently opening a browser.
+     */
+    private val WEB_HOSTS = setOf("gagachat.app", "oumaga-chat-app.web.app")
     private const val AUTH_CALLBACK = "auth-callback"
 
     /** Parses an [Intent] and stores any resulting route as pending. */
@@ -48,7 +57,7 @@ object DeepLinkRouter {
 
     /** True for the emailed auth callback App Link (`.../auth-callback`). */
     private fun isAuthCallback(uri: Uri): Boolean =
-        uri.scheme == "https" && uri.host == WEB_HOST && uri.pathSegments.firstOrNull() == AUTH_CALLBACK
+        uri.scheme == "https" && uri.host in WEB_HOSTS && uri.pathSegments.firstOrNull() == AUTH_CALLBACK
 
     /**
      * Parses the tokens Supabase appends to the redirect as a URL fragment

@@ -285,7 +285,7 @@ class AppUpdateRepository @Inject constructor(
          * verified artifacts, so a user who cannot use the in-app installer still
          * lands somewhere truthful.
          */
-        private const val APK_DESTINATION = "https://github.com/omarouma/GaGa/releases/latest"
+        private const val APK_DESTINATION = "https://github.com/gspaceouma/GaGa/releases/latest"
 
         const val REASON_UNREACHABLE = "Couldn't reach the update server. Check your connection and try again."
         const val REASON_INVALID = "The update information could not be verified."
@@ -311,6 +311,9 @@ class AppUpdateRepository @Inject constructor(
             "https://play.google.com/",
             "https://gagachat.app/",
             "https://www.gagachat.app/",
+            "https://github.com/gspaceouma/GaGa/releases/",
+            // Legacy owner kept so an older manifest or an install that was
+            // handed the previous releases page still opens somewhere truthful.
             "https://github.com/omarouma/GaGa/releases/",
         )
 

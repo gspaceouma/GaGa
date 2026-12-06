@@ -9,7 +9,7 @@
   "channels": {
     "apk": {
       "versionCode": 88,
-      "url": "https://github.com/omarouma/GaGa/releases/download/android-2.9.5/GaGa-2.9.5-release.apk",
+      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.5/GaGa-2.9.5-release.apk",
       "sha256": "c24ef4d6e84da824f1f9df5219b7f953b698ec1d286d89edf9c6cd4c30d9673e",
       "signingCertSha256": "c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91",
       "sizeBytes": 52020944
@@ -17,14 +17,6 @@
     "play": {
       "versionCode": 0,
       "url": "https://play.google.com/store/apps/details?id=gagachat.app"
-    }
-  },
-  "artifacts": {
-    "aab": {
-      "versionCode": 88,
-      "url": "https://github.com/omarouma/GaGa/releases/download/bundle-2.9.5/GaGa-2.9.5-release.aab",
-      "sha256": "af6476f52d13e72ce59fdad5389d56cbac8b2f84a2c61877dd28442cc3df7952",
-      "sizeBytes": 39949237
     }
   }
 }

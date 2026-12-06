@@ -6,7 +6,8 @@ This patch modifies **Firestore rules source only**, not the deployed rules,
 Supabase database, FCM sending credentials, or Firebase Admin SDK keys.
 
 The authoritative database is Supabase `fcjgbbmfqdkucfpqjxae`.
-The supported native Android Firebase project is `oumagachat`, package
+The supported native Android Firebase project is `oumaga-chat-app`
+(`685284450078`), package
 `gagachat.app`. The optional Firebase hybrid Firestore/RTDB chat mirror is
 **OFF by default** in `android-native/core/firebase/build.gradle.kts`.
 FCM push notifications are a separate, active Firebase SDK integration.
@@ -80,7 +81,7 @@ backend and never inferred from user-controlled Firestore documents.
 3. Verify the Firebase project's certificate registrations, IAM key rotation,
    and FCM dry-run send before deploying any new Firebase Auth bridge code.
 4. Deploy **Firestore rules only** through an authorized Firebase console or
-   CLI session *after tests pass*: `firebase deploy --only firestore:rules --project oumagachat`.
+   CLI session *after tests pass*: `firebase deploy --only firestore:rules --project oumaga-chat-app`.
 5. Verify blocked fabricated chat creations from an authenticated test account,
    allowed legitimate profile creation, and existing authorized user reads.
 6. Keep hybrid mirroring disabled until the trusted Supabase-membership-backed

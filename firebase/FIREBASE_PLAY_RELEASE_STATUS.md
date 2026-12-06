@@ -1,7 +1,7 @@
 # Firebase and Google Play release status — 28 October 2026
 
-Project: `oumagachat` (`545448312835`). Android package: `gagachat.app`.
-Current direct APK: 2.8.20, version code 75. Website: https://gagachat.app/download.
+Project: `oumaga-chat-app` (`685284450078`). Android package: `gagachat.app`.
+Current direct APK: 2.9.5, version code 88. Website: https://gagachat.app/download.
 
 ## Verified live
 

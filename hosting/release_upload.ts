@@ -17,7 +17,7 @@ const sha=async(bytes:Uint8Array)=>Array.from(new Uint8Array(await crypto.subtle
 Deno.serve(async request=>{
   if(request.method!=='POST')return json({error:'POST_REQUIRED'},405);
   if(Date.now()>deadline)return json({error:'RELEASE_WINDOW_CLOSED'},410);
-  if(!await verifyPublisher(request.headers.get('X-Release-Identity'),audience,'firebase-adminsdk-fbsvc@oumagachat.iam.gserviceaccount.com','101344750542392340895'))return json({error:'UNAUTHORIZED'},401);
+  if(!await verifyPublisher(request.headers.get('X-Release-Identity'),audience,'firebase-adminsdk-fbsvc@oumaga-chat-app.iam.gserviceaccount.com','685284450078'))return json({error:'UNAUTHORIZED'},401);
   const name=new URL(request.url).searchParams.get('file')??'';
   if(!Object.hasOwn(files,name))return json({error:'FILE_NOT_ALLOWED'},403);
   const expected=files[name];
@@ -26,7 +26,7 @@ Deno.serve(async request=>{
   if(new URL(request.url).searchParams.get('action')==='remove-staged-copy'){
     if(!name.endsWith('.apk')&&!name.endsWith('.aab'))return json({error:'ONLY_NEW_BINARY_COPIES'},403);
     const mirrorTag=(name.endsWith('.aab')?'bundle-':'android-')+version;
-    const mirror=await fetch('https://github.com/omarouma/GaGa/releases/download/'+mirrorTag+'/'+encodeURIComponent(name));
+    const mirror=await fetch('https://github.com/gspaceouma/GaGa/releases/download/'+mirrorTag+'/'+encodeURIComponent(name));
     if(!mirror.ok)return json({error:'VERIFIED_MIRROR_REQUIRED'},409);
     let bytes:Uint8Array;
     try{bytes=await exactBytes(mirror.body,expected.size);}catch{return json({error:'MIRROR_SIZE_MISMATCH'},409);}

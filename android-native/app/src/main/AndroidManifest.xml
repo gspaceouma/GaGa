@@ -101,6 +101,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="gagachat.app" />
+                <!-- Firebase Hosting origin: same assetlinks.json, always
+                     reachable even when the custom domain's DNS is down. -->
+                <data android:scheme="https" android:host="oumaga-chat-app.web.app" />
             </intent-filter>
         </activity>
 

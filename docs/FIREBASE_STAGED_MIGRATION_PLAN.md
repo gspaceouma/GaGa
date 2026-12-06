@@ -1,13 +1,23 @@
 # GaGa staged Firebase migration — phase plan and safety boundaries
 
-**Status:** Phase 1 foundation / review required  
+**Status:** Migration executed — production runs on `oumaga-chat-app` (see note below)
 **Target Android Firebase project:** `oumaga-chat-app`  
 **Target project number:** `685284450078`  
 **Target Android app ID:** `1:685284450078:android:5c09355b760faa9fa5730f`  
 **Android package:** `gagachat.app`  
 **Legacy Firebase project:** `oumagachat`  
-**Hosting project:** `oumagachat` (intentionally unchanged)  
+**Hosting project:** `oumaga-chat-app` (migrated; `gagachat.app` attached)  
 **Supabase project:** `fcjgbbmfqdkucfpqjxae` (remains authoritative)
+
+
+> **2026-12-06 update.** The migration described here has been executed for the
+> client and Hosting: `ci/backend-public.json`, the generated
+> `app/google-services.json`, the published APK (2.9.5 / 88) and Firebase
+> Hosting all use `oumaga-chat-app` (`685284450078`). The legacy `oumagachat`
+> origins remain only as compatibility fallbacks in the Supabase Edge Functions'
+> CORS allow-lists. The remaining owner-side blocker is DNS for `gagachat.app`
+> (see `docs/DNS_OUTAGE_GAGACHAT_APP_2026-12-06.md`); Firebase Hosting is
+> reachable meanwhile at `https://oumaga-chat-app.web.app`.
 
 ## Objectives
 

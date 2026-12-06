@@ -73,12 +73,12 @@ async function preflight() {
     checks.firebase_custom_token=custom.ok;
     if(custom.ok) {
       const token=await custom.json();
-      const identity=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=AIzaSyDae1gz_UQ0jHMyekzLkHpBJaauha_xgQM',{
+      const identity=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=AIzaSyAUiTgnC9jP4hNUwOzvWB5iGa6SyAlSoVI',{
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token.customToken,returnSecureToken:true})});
       checks.firebase_sign_in=identity.ok;
       if(identity.ok) {
         const data=await identity.json();firebaseIdToken=data.idToken;
-        const lookup=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyDae1gz_UQ0jHMyekzLkHpBJaauha_xgQM',{
+        const lookup=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyAUiTgnC9jP4hNUwOzvWB5iGa6SyAlSoVI',{
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:data.idToken})});
         const account=lookup.ok?await lookup.json():{};
         checks.firebase_identity_matches=account.users?.[0]?.localId===a.id;
@@ -87,7 +87,7 @@ async function preflight() {
   } catch(error) { failure=error instanceof Error?error.message:'QA_FAILED'; }
   finally {
     if(firebaseIdToken) {
-      const remove=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:delete?key=AIzaSyDae1gz_UQ0jHMyekzLkHpBJaauha_xgQM',{
+      const remove=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:delete?key=AIzaSyAUiTgnC9jP4hNUwOzvWB5iGa6SyAlSoVI',{
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:firebaseIdToken})});
       if(!remove.ok)cleanup.push('firebase_test_user');
     }
@@ -106,7 +106,7 @@ async function preflight() {
 }
 Deno.serve(async request=>{
   if(request.method!=='POST')return json({error:'POST_REQUIRED'},405);
-  if(!await verifyPublisher(request.headers.get('X-Release-Identity'),audience,'firebase-adminsdk-fbsvc@oumagachat.iam.gserviceaccount.com','101344750542392340895'))return json({error:'UNAUTHORIZED'},401);
+  if(!await verifyPublisher(request.headers.get('X-Release-Identity'),audience,'firebase-adminsdk-fbsvc@oumaga-chat-app.iam.gserviceaccount.com','685284450078'))return json({error:'UNAUTHORIZED'},401);
   if(new URL(request.url).searchParams.get('action')!=='preflight')return json({error:'INVALID_ACTION'},400);
   return json(await preflight());
 });

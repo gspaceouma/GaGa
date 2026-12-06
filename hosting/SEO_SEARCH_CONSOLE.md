@@ -46,7 +46,7 @@ These are source-level regression checks. Passing them does not prove that Fireb
 After reviewing and merging the pull request, deploy **Hosting only** using an authorized Firebase CLI session:
 
 ```bash
-firebase deploy --only hosting --project oumagachat
+firebase deploy --only hosting --project oumaga-chat-app
 ```
 
 Before deploying, confirm that the Firebase CLI configuration serves `hosting/public` for the intended Hosting site and that the production custom domain is attached to that site. The repository contains more than one Firebase Hosting configuration; do not run `firebase init` as part of this SEO change.

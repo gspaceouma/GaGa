@@ -50,6 +50,11 @@ const LIVE_STATUSES = new Set(['calling', 'ringing', 'connected', 'connecting', 
 
 const allowedOrigins = new Set([
   'https://gagachat.app',
+  'https://www.gagachat.app',
+  // Current Firebase project (oumaga-chat-app).
+  'https://oumaga-chat-app.web.app',
+  'https://oumaga-chat-app.firebaseapp.com',
+  // Legacy project origins, kept so old clients and bookmarks keep working.
   'https://oumagachat.web.app',
   'https://oumagachat.firebaseapp.com',
   'http://localhost:3000',

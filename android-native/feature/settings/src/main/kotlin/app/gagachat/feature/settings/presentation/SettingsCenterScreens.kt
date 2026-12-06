@@ -298,7 +298,12 @@ fun MultiDeviceSettingsScreen(
                 ChoiceRow("Resolve conflicting edits", listOf("Newest wins", "Ask me"), s.choice("devices.conflictPolicy", "Newest wins"), { vm.setChoice("devices.conflictPolicy", it) }, key = "devices.conflictPolicy")
                 ChoiceRow("Preferred device for reminders", listOf("This device", "All devices"), s.choice("devices.reminderDevice", "All devices"), { vm.setChoice("devices.reminderDevice", it) }, key = "devices.reminderDevice")
                 InfoRow("Last successful sync", "Up to date")
-                ComingSoonRow("Retry synchronization", "Device sync is not implemented yet")
+                ActionRow(
+                    "Retry synchronization",
+                    "Queue an immediate refresh of conversations and pending media",
+                    onClick = vm::retrySynchronization,
+                    confirmation = "Synchronization queued",
+                )
             }
         }
     }

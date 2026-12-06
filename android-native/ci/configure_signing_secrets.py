@@ -5,7 +5,7 @@ from pathlib import Path
 parser = argparse.ArgumentParser()
 parser.add_argument("--keystore", required=True, type=Path)
 parser.add_argument("--credentials", required=True, type=Path)
-parser.add_argument("--repository", default="gspaceouma/GaGa-")
+parser.add_argument("--repository", default="gspaceouma/GaGa")
 args = parser.parse_args()
 creds = json.loads(args.credentials.read_text())
 pin = json.loads((Path(__file__).resolve().parent / "release-signing-public.json").read_text())

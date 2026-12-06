@@ -11,13 +11,13 @@
 //   supabase functions deploy firebase-token --no-verify-jwt
 // and set the secrets:
 //   supabase secrets set \
-//     FIREBASE_PROJECT_ID=oumagachat \
-//     FIREBASE_CLIENT_EMAIL=firebase-adminsdk-...@oumagachat.iam.gserviceaccount.com \
+//     FIREBASE_PROJECT_ID=oumaga-chat-app \
+//     FIREBASE_CLIENT_EMAIL=firebase-adminsdk-...@oumaga-chat-app.iam.gserviceaccount.com \
 //     FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-const FIREBASE_PROJECT_ID = Deno.env.get('FIREBASE_PROJECT_ID') ?? 'oumagachat';
+const FIREBASE_PROJECT_ID = Deno.env.get('FIREBASE_PROJECT_ID') ?? 'oumaga-chat-app';
 const FIREBASE_CLIENT_EMAIL = Deno.env.get('FIREBASE_CLIENT_EMAIL') ?? '';
 // Secret env vars store the PEM with literal "\n"; normalise to real newlines.
 const FIREBASE_PRIVATE_KEY = (Deno.env.get('FIREBASE_PRIVATE_KEY') ?? '').replace(/\\n/g, '\n');
@@ -28,6 +28,11 @@ const TOKEN_TTL_SECONDS = 3600;
 
 const allowedOrigins = new Set([
   'https://gagachat.app',
+  'https://www.gagachat.app',
+  // Current Firebase project (oumaga-chat-app).
+  'https://oumaga-chat-app.web.app',
+  'https://oumaga-chat-app.firebaseapp.com',
+  // Legacy project origins, kept so old clients and bookmarks keep working.
   'https://oumagachat.web.app',
   'https://oumagachat.firebaseapp.com',
   'http://localhost:3000',

@@ -244,7 +244,7 @@ check. It reuses the same Firebase secrets as `firebase-token` / `livekit-token`
 
 ```bash
 supabase secrets set \
-  FIREBASE_PROJECT_ID=oumagachat \
+  FIREBASE_PROJECT_ID=oumaga-chat-app \
   FIREBASE_CLIENT_EMAIL=<service account email> \
   FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 ```
