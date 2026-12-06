@@ -34,7 +34,7 @@ hosting/public/            Static website (gagachat.app) — landing + APK downl
 
 ## Build
 
-The project targets **JDK 17**, **AGP 8.7.3**, **Gradle 8.11.1**, **Kotlin 2.0.21**.
+The project targets **JDK 17**, **AGP 8.10.1**, **Gradle 8.11.1**, **Kotlin 2.0.21**.
 
 ```bash
 cd android-native
