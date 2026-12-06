@@ -1,0 +1,47 @@
+diff --git a/.github/workflows/android-repair.yml b/.github/workflows/android-repair.yml
+index 0a618c0..eae2184 100644
+--- a/.github/workflows/android-repair.yml
++++ b/.github/workflows/android-repair.yml
+@@ -173,7 +173,16 @@ jobs:
+             exit 0
+           fi
+           echo 'Signing certificate matches ci/release-signing-public.json. Device update compatibility still requires testing.' > deliverables/UPDATE-COMPATIBILITY.txt
+-          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
++          # Pin apksigner to the same build-tools version the publish workflow
++          # verifies with. Picking the highest installed version made the
++          # signed APK's report depend on whatever the runner image happened to
++          # ship: build-tools 35 prints `Signer #1 certificate SHA-256 digest:`
++          # while 36 prints `V3.0 Signer: certificate SHA-256 digest:`. The
++          # publish workflow regenerates signature-verification.txt and compares
++          # it byte-for-byte with the published asset, so a mismatch between the
++          # two tool versions made every re-run fail even though the APK was
++          # correctly signed with the pinned key.
++          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+           "$signer" sign --ks "$keyfile" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out deliverables/GaGa-${GAGA_VERSION}-release.apk deliverables/GaGa-${GAGA_VERSION}-release-unsigned.apk
+           cp deliverables/GaGa-${GAGA_VERSION}-release-unsigned.aab deliverables/GaGa-${GAGA_VERSION}-release.aab
+           jarsigner -keystore "$keyfile" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD deliverables/GaGa-${GAGA_VERSION}-release.aab "$KEY_ALIAS"
+diff --git a/.github/workflows/publish-signed-android.yml b/.github/workflows/publish-signed-android.yml
+index 659d82b..b8596c3 100644
+--- a/.github/workflows/publish-signed-android.yml
++++ b/.github/workflows/publish-signed-android.yml
+@@ -86,8 +86,18 @@ jobs:
+                   if path.suffix == '.aab': continue
+                   if path.name in names:
+                       with urllib.request.urlopen('https://github.com/' + repository + '/releases/download/' + tag + '/' + path.name,timeout=120) as response:
+-                          expected = hashlib.sha256(response.read()).hexdigest()
+-                      assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, 'Refusing to overwrite an existing different asset: ' + path.name
++                          published = response.read()
++                      if path.name == 'signature-verification.txt':
++                          # This file is a rendering of apksigner output, not a
++                          # build artifact, so its bytes depend on the
++                          # build-tools version that produced it. Compare the
++                          # certificate identity it asserts instead of the
++                          # exact formatting, otherwise a correctly signed
++                          # release fails to re-publish whenever the runner
++                          # image ships a different apksigner.
++                          assert pin in published.decode('utf-8', 'replace').lower(), 'Published signature report does not name the pinned certificate'
++                      else:
++                          assert hashlib.sha256(path.read_bytes()).hexdigest() == hashlib.sha256(published).hexdigest(), 'Refusing to overwrite an existing different asset: ' + path.name
+                   else:
+                       subprocess.run(['gh','release','upload',tag,str(path),'--repo',repository],check=True)
+           else:

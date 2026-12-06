@@ -41,11 +41,11 @@ matching `android-native/ci/release-signing-public.json` and
    `c8c02d08…4a1d91`. The AAB's `META-INF/GAGA-REL.RSA` yields the same
    fingerprint via `openssl pkcs7`.
 
-## Two defects this release exposed and fixed
+## Three defects this release exposed and fixed
 
 **The strict gate rejected a correctly signed build.** `apksigner verify
---print-certs` changed its report between build-tools releases. Older tools
-print `Signer #1 certificate SHA-256 digest: …`; build-tools 35 prints
+--print-certs` changed its report between build-tools releases. Build-tools 35
+prints `Signer #1 certificate SHA-256 digest: …`; build-tools 36 and later print
 `V3.0 Signer: certificate SHA-256 digest: …`. `verify_production_release.py`
 matched only the first shape, so the signed 2.9.6 APK was reported as
 "NOT PRESENT" and the release was blocked with "matching original keystore
@@ -54,6 +54,21 @@ successfully. Fixed in `a0a45e0` for `verify_production_release.py`,
 `prepare_android_release.py` and `deploy_verified_release.py`, with two
 regression tests. The four workflow files carrying the same expression are in
 `patches/0003-apksigner-report-format.patch`.
+
+**The signing workflow did not pin its own tool.** `android-repair.yml` picked
+`apksigner` with `find … -name apksigner | sort -V | tail -1` — the highest
+build-tools on the runner image — while `publish-signed-android.yml` pins
+`build-tools/35.0.0`. Because the two versions render the report differently,
+the report written at signing time was not byte-equal to the report the publish
+job regenerated, and the mirror step refused to accept the published asset:
+`AssertionError: Refusing to overwrite an existing different asset:
+signature-verification.txt` ([run
+47703959214](https://github.com/gspaceouma/GaGa/actions/runs/47703959214)). The
+APK was correct throughout; that same run's verify step passed and the published
+report names the pinned digest. `patches/0004` pins the signer to
+`build-tools/35.0.0` and treats `signature-verification.txt` as a rendering to be
+checked for the pinned certificate rather than a build artifact to be compared
+byte for byte.
 
 **The download page advertised the wrong checksum.** `download.html` prints a
 SHA-256 so a user can verify the file they just fetched, but nothing rewrote it.
@@ -79,13 +94,15 @@ each. `index.html` and `download.html` read `Version 2.9.6 (build 89)`.
   Google-signed publisher identity token; this session has no such credential.
   The source is correct and committed; the live site changes when an owner runs
   that script.
-- **`publish-signed-android.yml` will fail until `patches/0003` is applied.**
-  It carries the same `Signer #1 certificate` expression. Its substance —
-  hash, size, certificate pin, package, versionName, AAB signature — was
-  verified by hand and by the strict CI gate, and both immutable releases
-  already exist, so nothing is unpublished. The workflow is the mirror step,
-  and it needs the one-line regex fix to go green.
-- **`patches/0001`, `0002`, `0003` are unapplied.** The automation token has no
+- **`publish-signed-android.yml` still fails on `main` until `patches/0003` and
+  `0004` are applied.** 0003 fixes the report-shape regex; 0004 fixes the
+  derived-report comparison that fails today with "Refusing to overwrite an
+  existing different asset: signature-verification.txt". Its substance — hash,
+  size, certificate pin, package, versionName, AAB signature — was verified by
+  hand and by the strict CI gate, and both immutable releases already exist, so
+  nothing is unpublished. The workflow is the mirror step, and it needs those
+  two patches to go green.
+- **`patches/0001`–`0004` are unapplied.** The automation token has no
   `workflows` scope, so `.github/workflows/**` cannot be pushed from here.
 - **No Google Play upload.** The AAB is signed and published as a companion
   release; Play Console upload, internal-track qualification, Play App Signing
