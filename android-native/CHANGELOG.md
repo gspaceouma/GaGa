@@ -4,6 +4,62 @@ All notable changes to the GaGa Chat native Android app are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.6] — versionCode 89
+
+**Design and workflow release. No schema change: Room stays at v12, so existing
+installs upgrade in place with no migration. Same production signing key as
+2.9.1 through 2.9.5.**
+
+### Added
+- **Shared Messenger design kit.** `core/ui/theme/MessengerTokens.kt` holds the
+  design constants as pure data and pure functions (card and pill radii, quick
+  action sizes, the five quick-action gradients, the light and dark chat canvas
+  colours, the status-caption vocabulary, the wallet setup steps and the
+  attachment size formatter), so the visual language is unit-testable rather than
+  re-implemented per screen. `core/ui/component/MessengerKit.kt` renders it:
+  gradient chat backdrop, circular gradient quick actions, date chips, word
+  status captions, floating section cards, progress rings, reward cards and the
+  floating pill navigation.
+- **On-device PDF document translation.** A document attached to a chat can now
+  be read and translated without uploading it. `DocumentTranslationDialog`
+  renders up to 12 pages with `PdfRenderer`, recognises the text with ML Kit,
+  shows determinate per-page progress, lets the user copy the extracted text and
+  hands it to the existing translation flow. Password-protected and scanned
+  PDFs that yield no text are reported explicitly. Only `.pdf` is accepted;
+  other formats are refused with a clear message instead of a silent failure.
+- **Attachment browser** rebuilt around the shared kit: document-scan entry
+  point, floating file rows with per-type icons, real empty states for "no
+  files" and "no search matches", load-more spinner and a two-button footer.
+
+### Changed
+- **Profile actions** are circular gradient buttons instead of flat pills, and
+  **call history** rows are floating cards with the divider chrome removed.
+- **Wallet** restyled to the reference layout: lavender-grey canvas, hero
+  balance with an eye toggle, four circular actions, an "Account Setup"
+  progress ring, an invite-and-earn card, recent transactions and a floating
+  pill navigation.
+
+### Fixed
+- **Failed loads were being rendered as empty states.** The inbox, chat,
+  contacts and profile screens showed "no chats / no messages / no people"
+  when the underlying request had actually failed, which told the user their
+  data was gone. Each now distinguishes offline from server failure, explains
+  which one it is, and offers Retry. An empty state is only shown when the data
+  source succeeded and genuinely returned nothing.
+- **Dead release URLs after the repository transfer.** GitHub does not redirect
+  release-asset downloads, so every checked-in URL naming `omarouma/GaGa`
+  returned 404: the publish workflow aborted on the `SHA256SUMS.txt` fallback and
+  the in-app updater advertised a dead APK. All manifest, hosting-redirect and
+  runbook URLs now name `gspaceouma/GaGa`.
+- **Malformed repository pin.** `hosting/release_policy.py` listed the current
+  repository as `gspaceouma/GaGa-` (stray trailing dash), which would have
+  rejected any correct future manifest as "not an approved immutable release
+  path".
+- **Rotting surface guard.** `check_public_surface.py` hardcoded the release
+  version it checked, so after a bump it would have kept validating the previous
+  release's checksum file. It now derives the version from the committed
+  manifest.
+
 ## [2.9.5] — versionCode 88
 
 **Correctness release. No new features, no schema change, no navigation change.

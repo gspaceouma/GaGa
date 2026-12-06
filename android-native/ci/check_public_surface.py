@@ -235,7 +235,17 @@ def asset_filename(final_url: str) -> str:
 
 def check_download(report: Report) -> None:
     """Follow the public APK redirect and confirm the bytes match the manifest."""
-    sums_url = f"{FALLBACK_BASE}/downloads/releases/2.9.5/SHA256SUMS.txt"
+    # Derive the version from the committed manifest instead of hardcoding it.
+    # A literal here silently rots: after a version bump the guard would keep
+    # checking the previous release's checksum file and report a healthy
+    # surface for a binary nobody is being offered any more.
+    local_path = REPO / "hosting/public/app-updates/android.json"
+    try:
+        version = json.loads(local_path.read_text())["latestVersionName"]
+    except (OSError, KeyError, json.JSONDecodeError) as error:
+        report.add("download", False, f"cannot read {local_path}: {error}")
+        return
+    sums_url = f"{FALLBACK_BASE}/downloads/releases/{version}/SHA256SUMS.txt"
     try:
         status, body, _ = fetch(sums_url)
     except (urllib.error.URLError, OSError) as error:
