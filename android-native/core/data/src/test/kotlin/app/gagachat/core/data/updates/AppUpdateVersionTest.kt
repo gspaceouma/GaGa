@@ -50,6 +50,27 @@ class AppUpdateVersionTest {
         assertFalse(shouldAnnounceUpdate(74, 75, 0))
     }
 
+    // ---- Manifest discovery ----
+
+    /**
+     * `gagachat.app` currently publishes no A/AAAA record, so a client that
+     * only tried the canonical URL would never reach the update server. The
+     * fallback keeps the updater working until DNS is pointed at Firebase.
+     */
+    @Test fun manifestIsReachableThroughAFirstPartyFallback() {
+        assertTrue(AppUpdateRepository.MANIFEST_URLS.size >= 2)
+        assertEquals(AppUpdateRepository.MANIFEST_URL, AppUpdateRepository.MANIFEST_URLS.first())
+        assertTrue(AppUpdateRepository.MANIFEST_URLS.contains("https://oumaga-chat-app.web.app/app-updates/android.json"))
+    }
+
+    @Test fun everyManifestLocationIsHttpsOnTheSamePath() {
+        for (url in AppUpdateRepository.MANIFEST_URLS) {
+            assertTrue("not HTTPS: $url", url.startsWith("https://"))
+            assertTrue("wrong path: $url", url.endsWith("/app-updates/android.json"))
+            assertFalse("mutable alias: $url", GaGaUpdate.isMutableDownloadAlias(url))
+        }
+    }
+
     // ---- In-app installability ----
 
     @Test fun apkChannelOverHttpsIsInAppInstallable() {
