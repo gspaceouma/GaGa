@@ -4,7 +4,7 @@ import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-NEW_REPOSITORY = "gspaceouma/GaGa-"
+NEW_REPOSITORY = "gspaceouma/GaGa"
 LEGACY_REPOSITORY = "omarouma/GaGa"
 OLD_REPOSITORY = "omarouma/app"
 sys.path.insert(0, str(ROOT / "hosting"))

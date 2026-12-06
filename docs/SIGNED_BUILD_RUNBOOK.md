@@ -12,8 +12,8 @@ verified. It is not waiting on a build.
 
 Both are live on immutable release paths:
 
-- `https://github.com/omarouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk`
-- `https://github.com/omarouma/GaGa/releases/download/bundle-2.9.1-build83/GaGa-2.9.1-release.aab`
+- `https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk`
+- `https://github.com/gspaceouma/GaGa/releases/download/bundle-2.9.1-build83/GaGa-2.9.1-release.aab`
 
 Signature, re-checked against the published bytes:
 
@@ -94,8 +94,8 @@ This file is under `.github/workflows/`, which this token cannot push to.
 **Step 3 — dispatch the build.**
 
 ```bash
-gh workflow run build-signed-candidate.yml --repo omarouma/GaGa --ref main
-gh run watch --repo omarouma/GaGa
+gh workflow run build-signed-candidate.yml --repo gspaceouma/GaGa --ref main
+gh run watch --repo gspaceouma/GaGa
 ```
 
 It compiles, signs with the pinned key, asserts the certificate against
@@ -133,7 +133,7 @@ triggers when `hosting/public/app-updates/android.json` changes on `main`, or
 can be dispatched:
 
 ```bash
-gh workflow run publish-signed-android.yml --repo omarouma/GaGa --ref main
+gh workflow run publish-signed-android.yml --repo gspaceouma/GaGa --ref main
 ```
 
 **The publish workflow is currently red, for a reason that is now understood.**

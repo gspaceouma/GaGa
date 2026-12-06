@@ -26,7 +26,7 @@ Deno.serve(async request=>{
   if(new URL(request.url).searchParams.get('action')==='remove-staged-copy'){
     if(!name.endsWith('.apk')&&!name.endsWith('.aab'))return json({error:'ONLY_NEW_BINARY_COPIES'},403);
     const mirrorTag=(name.endsWith('.aab')?'bundle-':'android-')+version;
-    const mirror=await fetch('https://github.com/omarouma/GaGa/releases/download/'+mirrorTag+'/'+encodeURIComponent(name));
+    const mirror=await fetch('https://github.com/gspaceouma/GaGa/releases/download/'+mirrorTag+'/'+encodeURIComponent(name));
     if(!mirror.ok)return json({error:'VERIFIED_MIRROR_REQUIRED'},409);
     let bytes:Uint8Array;
     try{bytes=await exactBytes(mirror.body,expected.size);}catch{return json({error:'MIRROR_SIZE_MISMATCH'},409);}
