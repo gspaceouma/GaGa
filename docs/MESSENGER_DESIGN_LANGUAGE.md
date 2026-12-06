@@ -121,3 +121,36 @@ real chunk progress (`part 2 of 5`) instead of an indefinite spinner.
    empty, offline, error and success look the same everywhere.
 6. Never add a token for a one-off value; if a value repeats three times, it
    belongs in `MessengerTokens` with a test.
+
+## State coverage (loading / empty / offline / error / success)
+
+The canonical vocabulary is `ScreenState<T>` + `GagaStateHost` in `:core:ui`.
+Phase 3 closed the biggest honesty gaps where a screen rendered an *empty*
+state for what was actually a *failed* load:
+
+| Screen | Before | After |
+| --- | --- | --- |
+| Inbox | Spinner, then "No conversations yet" even when the sync failed | `isOnline` + `hasSyncError` drive an explicit "You're offline" / "Couldn't load chats" panel with Retry |
+| Chat thread | "No messages yet" while offline | Explains that messages will deliver on reconnect |
+| Contacts | Error rendered through `GagaEmptyState`, no way to retry | `GagaErrorState` + `ContactsViewModel.retry()` |
+| Profile | Failed load rendered a header with a blank name | `GagaErrorState` + `ProfileViewModel.retry()` |
+| Call history | Already complete | Unchanged (loading / error / empty all present) |
+
+Rule: an empty state may only be shown when the data source *succeeded* and
+returned nothing. If the last attempt failed and nothing is cached, show the
+error/offline panel — never the empty state.
+
+## Document translation
+
+`DocumentTranslationDialog` (chat feature) adds the missing document workflow:
+
+1. `PdfRenderer` renders up to 12 pages of the PDF to bitmaps (platform API,
+   no new dependency).
+2. ML Kit's Latin recogniser OCRs each page **on device**; progress is a real
+   determinate bar ("Reading page 3 of 12").
+3. Only the extracted text (capped at 20 000 chars) is offered to
+   `TranslateDialog`, behind an explicit confirmation dialog.
+
+Encrypted PDFs, unreadable files and non-PDF attachments each get a plain
+explanation. The document is never uploaded, and the UI never claims support for
+formats it cannot read (`isTranslatableDocument` is unit-tested).
