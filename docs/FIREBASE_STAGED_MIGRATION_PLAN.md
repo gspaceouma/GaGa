@@ -6,7 +6,7 @@
 **Target Android app ID:** `1:685284450078:android:5c09355b760faa9fa5730f`  
 **Android package:** `gagachat.app`  
 **Legacy Firebase project:** `oumagachat`  
-**Hosting project:** `oumagachat` (intentionally unchanged)  
+**Hosting project:** `oumaga-chat-app` (migrated 2026-12-06; see rule 7)  
 **Supabase project:** `fcjgbbmfqdkucfpqjxae` (remains authoritative)
 
 ## Objectives
