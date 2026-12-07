@@ -316,6 +316,10 @@ fun MessageBubble(
                             onOpenContact = { if (selectionMode) onToggleSelect(it) else onOpenContact(it) },
                             linkPreview = linkPreview,
                             onRequestLinkPreview = onRequestLinkPreview,
+                            transcript = transcript,
+                            isTranscribing = isTranscribing,
+                            transcriptError = transcriptError,
+                            onRequestTranscript = onRequestTranscript,
                         )
                     }
                     if (!isSticker) {
@@ -488,6 +492,10 @@ private fun MessageContent(
     linkPreview: LinkPreview?,
     onRequestLinkPreview: (String) -> Unit,
     onOpenContact: (Message) -> Unit,
+    transcript: String? = null,
+    isTranscribing: Boolean = false,
+    transcriptError: String? = null,
+    onRequestTranscript: (Message) -> Unit = {},
 ) {
     if (message.isPoll) {
         PollContent(
