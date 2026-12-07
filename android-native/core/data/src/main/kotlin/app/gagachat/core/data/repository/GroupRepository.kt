@@ -7,9 +7,12 @@ import app.gagachat.core.common.util.IdGenerator
 import app.gagachat.core.common.util.TimeProvider
 import app.gagachat.core.data.mapper.toDomain
 import app.gagachat.core.model.CircleType
+import app.gagachat.core.model.EventRsvp
 import app.gagachat.core.model.Group
+import app.gagachat.core.model.GroupEvent
 import app.gagachat.core.model.GroupMember
 import app.gagachat.core.model.GroupRole
+import app.gagachat.core.network.dto.GroupEventRow
 import app.gagachat.core.network.dto.GroupMemberRow
 import app.gagachat.core.network.dto.GroupRow
 import app.gagachat.core.network.error.ErrorMapper
@@ -56,6 +59,27 @@ interface GroupRepository {
      * offered. Returns the effective value so the caller can reconcile.
      */
     suspend fun setAnnouncements(groupId: String, enabled: Boolean): AppResult<Boolean>
+
+    // ---- Group events -------------------------------------------------------
+
+    /** Events for a group, soonest first. */
+    suspend fun getEvents(groupId: String): AppResult<List<GroupEvent>>
+
+    /** Creates an event. [startsAt] / [endsAt] are epoch millis. */
+    suspend fun createEvent(
+        groupId: String,
+        title: String,
+        startsAt: Long,
+        endsAt: Long? = null,
+        description: String? = null,
+        location: String? = null,
+    ): AppResult<GroupEvent>
+
+    /** Sets the caller's RSVP and returns the authoritative map. */
+    suspend fun rsvpEvent(eventId: String, rsvp: EventRsvp): AppResult<Map<String, EventRsvp>>
+
+    /** Deletes an event; only the creator or a group admin may do this. */
+    suspend fun deleteEvent(eventId: String): AppResult<Boolean>
 }
 
 @Singleton
@@ -160,6 +184,71 @@ class DefaultGroupRepository @Inject constructor(
             }
         }
 
+    // ---- Group events -------------------------------------------------------
+
+    override suspend fun getEvents(groupId: String): AppResult<List<GroupEvent>> =
+        withContext(dispatchers.io) {
+            try {
+                AppResult.Success(restApi.getGroupEvents(groupId).map { it.toDomain() })
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                AppResult.Failure(ErrorMapper.map(t))
+            }
+        }
+
+    override suspend fun createEvent(
+        groupId: String,
+        title: String,
+        startsAt: Long,
+        endsAt: Long?,
+        description: String?,
+        location: String?,
+    ): AppResult<GroupEvent> = withContext(dispatchers.io) {
+        try {
+            AppResult.Success(
+                restApi.createGroupEvent(
+                    groupId = groupId,
+                    title = title.trim(),
+                    startsAtMillis = startsAt,
+                    endsAtMillis = endsAt,
+                    description = description?.trim()?.takeIf { it.isNotBlank() },
+                    location = location?.trim()?.takeIf { it.isNotBlank() },
+                ).toDomain(),
+            )
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            AppResult.Failure(ErrorMapper.map(t))
+        }
+    }
+
+    override suspend fun rsvpEvent(eventId: String, rsvp: EventRsvp): AppResult<Map<String, EventRsvp>> =
+        withContext(dispatchers.io) {
+            try {
+                val wire = when (rsvp) {
+                    EventRsvp.GOING -> "going"
+                    EventRsvp.MAYBE -> "maybe"
+                    EventRsvp.DECLINED -> "declined"
+                }
+                val updated = restApi.rsvpGroupEvent(eventId, wire)
+                AppResult.Success(updated.mapNotNull { (user, status) ->
+                    EventRsvp.fromWire(status)?.let { user to it }
+                }.toMap())
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                AppResult.Failure(ErrorMapper.map(t))
+            }
+        }
+
+    override suspend fun deleteEvent(eventId: String): AppResult<Boolean> =
+        withContext(dispatchers.io) {
+            try {
+                AppResult.Success(restApi.deleteGroupEvent(eventId))
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                AppResult.Failure(ErrorMapper.map(t))
+            }
+        }
+
     override suspend fun addMembers(groupId: String, userIds: List<String>): AppResult<Unit> =
         withContext(dispatchers.io) {
             try {
@@ -220,6 +309,23 @@ class DefaultGroupRepository @Inject constructor(
         return rows.map { row -> row.toDomain(byId[row.userId]?.displayName ?: byId[row.userId]?.name, byId[row.userId]?.avatar) }
     }
 }
+
+
+private fun GroupEventRow.toDomain(): GroupEvent = GroupEvent(
+    id = id,
+    groupId = groupId,
+    createdBy = createdBy,
+    title = title,
+    description = description,
+    startsAt = startsAt ?: 0L,
+    endsAt = endsAt,
+    location = location,
+    rsvps = rsvps.orEmpty().mapNotNull { (user, status) ->
+        EventRsvp.fromWire(status)?.let { user to it }
+    }.toMap(),
+    createdAt = createdAt ?: 0L,
+    updatedAt = updatedAt ?: 0L,
+)
 
 private fun GroupRow.toDomain(members: List<GroupMember>): Group = Group(
     id = id,

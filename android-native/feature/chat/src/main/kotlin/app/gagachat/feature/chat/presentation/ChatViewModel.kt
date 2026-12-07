@@ -62,6 +62,7 @@ import app.gagachat.feature.chat.presentation.components.VoiceRecorder
 import app.gagachat.feature.chat.location.LiveLocationService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -149,7 +150,31 @@ data class ChatUiState(
     val mentionCandidates: List<Mention> = emptyList(),
     /** True when this group restricts posting to owners/admins. */
     val announcementsOnly: Boolean = false,
+    /** Completed voice transcripts, keyed by server message id. */
+    val transcripts: Map<String, String> = emptyMap(),
+    /** Message ids whose transcription request is currently in flight. */
+    val transcribingMessageIds: Set<String> = emptySet(),
+    /** Per-message transcription failures, cleared on retry. */
+    val transcriptErrors: Map<String, String> = emptyMap(),
 ) {
+    /** The transcript already fetched for [messageId], if any. */
+    fun transcriptFor(messageId: String): String? = transcripts[messageId]
+
+    /** True while [messageId] is being transcribed. */
+    fun isTranscribing(messageId: String): Boolean = messageId in transcribingMessageIds
+
+    /** The last transcription error for [messageId], if any. */
+    fun transcriptErrorFor(messageId: String): String? = transcriptErrors[messageId]
+
+    /**
+     * A transcript is requested at most once per message: a cached result or an
+     * in-flight request both suppress a second call.
+     */
+    fun canRequestTranscript(messageId: String): Boolean =
+        messageId.isNotBlank() &&
+            messageId !in transcripts &&
+            messageId !in transcribingMessageIds
+
     val isEditing: Boolean get() = editingMessage != null
 
     /**
@@ -243,6 +268,7 @@ class ChatViewModel @Inject constructor(
     private val savedMessagesRepository: app.gagachat.core.data.repository.SavedMessagesRepository,
     private val privacyApi: app.gagachat.core.network.rest.SupabaseRestApi,
     private val splitBillApi: app.gagachat.core.network.rest.SplitBillApi,
+    private val transcribeApi: app.gagachat.core.network.rest.TranscribeApi,
     savedStateHandle: SavedStateHandle,
     private val messageRepository: MessageRepository,
     private val conversationRepository: ConversationRepository,
@@ -607,6 +633,54 @@ class ChatViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Requests a speech-to-text transcript for a voice message.
+     *
+     * Only the message id is sent to the server: the Edge Function re-reads the
+     * row under the caller's RLS and streams the audio from our own Storage, so
+     * the client never handles provider credentials or arbitrary URLs. Results
+     * are cached per message because a transcript is immutable and every call
+     * costs money; [ChatUiState.canRequestTranscript] is the single gate that
+     * prevents duplicate billing.
+     */
+    fun transcribeVoiceMessage(messageId: String) {
+        if (!_state.value.canRequestTranscript(messageId)) return
+        _state.update {
+            it.copy(
+                transcribingMessageIds = it.transcribingMessageIds + messageId,
+                transcriptErrors = it.transcriptErrors - messageId,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val result = transcribeApi.transcribe(messageId)
+                _state.update {
+                    it.copy(
+                        transcribingMessageIds = it.transcribingMessageIds - messageId,
+                        transcripts = it.transcripts + (messageId to result.transcript),
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val message = (error as? app.gagachat.core.common.result.AppError)
+                    ?.toUserMessage()
+                    ?: "Couldn't transcribe this voice message. Please try again."
+                _state.update {
+                    it.copy(
+                        transcribingMessageIds = it.transcribingMessageIds - messageId,
+                        transcriptErrors = it.transcriptErrors + (messageId to message),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Dismisses the inline transcription error so the button reads "Show transcript" again. */
+    fun clearTranscriptError(messageId: String) {
+        _state.update { it.copy(transcriptErrors = it.transcriptErrors - messageId) }
     }
 
     fun onDraftChange(value: String) {

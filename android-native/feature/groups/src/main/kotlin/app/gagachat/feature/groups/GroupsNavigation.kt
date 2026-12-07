@@ -12,8 +12,11 @@ object GroupsRoutes {
     const val CREATE = "groups/create"
     const val ARG_GROUP_ID = "groupId"
     const val INFO = "groups/info/{$ARG_GROUP_ID}"
+    const val EVENTS = "groups/events/{$ARG_GROUP_ID}"
 
     fun info(groupId: String) = "groups/info/$groupId"
+
+    fun events(groupId: String) = "groups/events/$groupId"
 }
 
 /**
@@ -49,8 +52,15 @@ fun NavGraphBuilder.groupsGraph(
     ) {
         GroupInfoScreen(
             onOpenConversation = onOpenConversation,
+            onOpenEvents = { groupId -> navController.navigate(GroupsRoutes.events(groupId)) },
             onLeft = { navController.popBackStack() },
             onBack = { navController.popBackStack() },
         )
+    }
+    composable(
+        route = GroupsRoutes.EVENTS,
+        arguments = listOf(navArgument(GroupsRoutes.ARG_GROUP_ID) { type = NavType.StringType }),
+    ) {
+        GroupEventsScreen(onBack = { navController.popBackStack() })
     }
 }

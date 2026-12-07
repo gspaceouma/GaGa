@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gagachat.core.model.CircleTool
 import app.gagachat.core.model.CircleType
 import app.gagachat.core.model.Group
 import app.gagachat.core.model.GroupAccess
@@ -66,6 +68,7 @@ import app.gagachat.core.ui.component.GagaTextField
 import app.gagachat.core.ui.state.GagaStateHost
 import app.gagachat.core.ui.state.dataOrNull
 import app.gagachat.core.ui.theme.GagaDimens
+import kotlinx.coroutines.launch
 
 /** Group detail screen (Master Spec §C): members, add/remove, leave/delete/edit. */
 @Composable
@@ -73,6 +76,7 @@ fun GroupInfoScreen(
     onLeft: () -> Unit,
     onBack: () -> Unit,
     onOpenConversation: (String) -> Unit,
+    onOpenEvents: (String) -> Unit = {},
     viewModel: GroupInfoViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -81,6 +85,7 @@ fun GroupInfoScreen(
     val conversation by viewModel.conversation.collectAsStateWithLifecycle()
     val me = viewModel.currentUserId
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     var showEdit by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -140,6 +145,18 @@ fun GroupInfoScreen(
                             onClick = { onOpenConversation(group.id) },
                             modifier = Modifier.padding(horizontal = GagaDimens.space16),
                             leadingIcon = Icons.AutoMirrored.Outlined.Chat,
+                        )
+                        CircleToolTray(
+                            circleType = group.circleType,
+                            onToolClick = { tool ->
+                                if (tool == CircleTool.EVENTS && CircleToolCatalog.isReady(tool)) {
+                                    onOpenEvents(group.id)
+                                } else {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(CircleToolCatalog.soonMessage(tool))
+                                    }
+                                }
+                            },
                         )
                     }
                 }

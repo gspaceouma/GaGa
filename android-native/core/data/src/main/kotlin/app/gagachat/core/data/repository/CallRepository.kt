@@ -135,6 +135,20 @@ class DefaultCallRepository @Inject constructor(
         restApi.markCallConnected(callId)
     }
 
+    override suspend fun addParticipant(callId: String, userId: String): AppResult<List<String>> =
+        withContext(dispatchers.io) {
+            if (callId.isBlank() || userId.isBlank()) {
+                return@withContext AppResult.Failure(AppError.Validation("Missing call or contact id."))
+            }
+            try {
+                AppResult.Success(restApi.addCallParticipant(callId, userId))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                AppResult.Failure(ErrorMapper.map(t))
+            }
+        }
+
     override suspend fun endCall(callId: String, status: CallStatus, durationMs: Long?) =
         withContext(dispatchers.io) {
             val now = timeProvider.nowMillis()

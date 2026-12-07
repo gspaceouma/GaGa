@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/android-repair.yml b/.github/workflows/android-repair.yml
+index 0a618c0..6e5e43c 100644
+--- a/.github/workflows/android-repair.yml
++++ b/.github/workflows/android-repair.yml
+@@ -42,6 +42,8 @@ jobs:
+         run: node --test supabase/functions/livekit-token/tests/token.test.mjs supabase/functions/create-call/tests/admission.test.mjs
+       - name: Test translation session authorization
+         run: node --test supabase/functions/translate-message/tests/auth.test.mjs
++      - name: Test voice transcription authorization and SSRF guards
++        run: node --test supabase/functions/transcribe-voice/tests/auth.test.mjs
+       - name: Test friend-event push authorization
+         run: node --test supabase/functions/friend-event-push/tests/dispatch.test.mjs
+       - name: Test FCM notification recipient protection

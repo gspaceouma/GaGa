@@ -44,6 +44,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -727,6 +728,33 @@ class SupabaseRestApi @Inject constructor(
             parameter("limit", limit)
         }.body()
 
+    /**
+     * Adds [userId] to a live call's participant list (roadmap §6).
+     *
+     * The RPC re-checks every precondition server-side (call still live, caller
+     * already a participant, invitee is a chat member, no block either way), so
+     * the returned list is authoritative. Appending to `call_history` is enough
+     * for the invitee to get a LiveKit token: `livekit-token` already authorizes
+     * any id in `participant_ids`.
+     */
+    suspend fun addCallParticipant(callId: String, userId: String): List<String> {
+        val result = client.post("${config.restUrl}/rpc/gaga_call_add_participant") {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(
+                buildJsonObject {
+                    put("p_call_id", callId)
+                    put("p_user_id", userId)
+                },
+            )
+        }.body<JsonObject>()
+        val error = result["error"]?.jsonPrimitive?.contentOrNull
+        check(error == null) { "Unable to add participant: $error" }
+        return (result["participant_ids"] as? JsonArray)
+            ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+            ?: emptyList()
+    }
+
     // ---- Devices ----
 
     /**
@@ -1092,6 +1120,60 @@ class SupabaseRestApi @Inject constructor(
                 put("p_group_id", groupId)
                 put("p_enabled", enabled)
             })
+        }.body<JsonElement>().jsonPrimitive.booleanOrNull ?: false
+
+    // ---- Group events -------------------------------------------------------
+
+    /** All events for a group, ordered by start time (server-side). */
+    suspend fun getGroupEvents(groupId: String): List<app.gagachat.core.network.dto.GroupEventRow> =
+        client.post("${config.restUrl}/rpc/gaga_group_events") {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("p_group_id", groupId) })
+        }.body()
+
+    /**
+     * Creates an event. Times cross the wire as ISO-8601 because PostgREST maps
+     * `timestamptz` from a string; the RPC validates ordering and title length.
+     */
+    suspend fun createGroupEvent(
+        groupId: String,
+        title: String,
+        startsAtMillis: Long,
+        endsAtMillis: Long? = null,
+        description: String? = null,
+        location: String? = null,
+    ): app.gagachat.core.network.dto.GroupEventRow =
+        client.post("${config.restUrl}/rpc/gaga_group_event_create") {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_title", title)
+                put("p_starts_at", java.time.Instant.ofEpochMilli(startsAtMillis).toString())
+                endsAtMillis?.let { put("p_ends_at", java.time.Instant.ofEpochMilli(it).toString()) }
+                description?.let { put("p_description", it) }
+                location?.let { put("p_location", it) }
+            })
+        }.body()
+
+    /** Sets the caller's RSVP and returns the full updated map. */
+    suspend fun rsvpGroupEvent(eventId: String, status: String): Map<String, String> =
+        client.post("${config.restUrl}/rpc/gaga_group_event_rsvp") {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject {
+                put("p_event_id", eventId)
+                put("p_status", status)
+            })
+        }.body()
+
+    /** Deletes an event (creator or group admin only). */
+    suspend fun deleteGroupEvent(eventId: String): Boolean =
+        client.post("${config.restUrl}/rpc/gaga_group_event_delete") {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("p_event_id", eventId) })
         }.body<JsonElement>().jsonPrimitive.booleanOrNull ?: false
 
     suspend fun createGroupAtomic(
