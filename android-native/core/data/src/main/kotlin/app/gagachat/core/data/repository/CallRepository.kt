@@ -155,26 +155,38 @@ class DefaultCallRepository @Inject constructor(
                 throw cancelled
             } catch (rejected: CallParticipantException) {
                 // A policy rejection is not a transport failure: give the user
-                // the sentence that matches the server's reason.
-                AppResult.Failure(
-                    when (rejected.code) {
-                        CallParticipantException.Code.CALL_NOT_LIVE ->
-                            AppError.Validation("This call has already ended.")
-                        CallParticipantException.Code.NOT_A_PARTICIPANT ->
-                            AppError.Forbidden("You're not part of this call anymore.")
-                        CallParticipantException.Code.ALREADY_PARTICIPANT ->
-                            AppError.Validation("That person is already in this call.")
-                        CallParticipantException.Code.NOT_CHAT_MEMBER ->
-                            AppError.Forbidden("That person isn't in this chat.")
-                        CallParticipantException.Code.BLOCKED ->
-                            AppError.Forbidden("You can't add this person to the call.")
-                        CallParticipantException.Code.SESSION_INACTIVE ->
-                            AppError.Unauthorized("Please sign in again.")
-                        CallParticipantException.Code.OTHER ->
-                            AppError.Unknown("Couldn't add that person to the call.")
-                    },
-                    rejected,
-                )
+                // the sentence that matches the server's reason, and keep the
+                // typed code attached as the cause for logging.
+                val reason = when (rejected.code) {
+                    CallParticipantException.Code.CALL_NOT_LIVE ->
+                        "This call has already ended."
+                    CallParticipantException.Code.NOT_A_PARTICIPANT ->
+                        "You're not part of this call anymore."
+                    CallParticipantException.Code.ALREADY_PARTICIPANT ->
+                        "That person is already in this call."
+                    CallParticipantException.Code.NOT_CHAT_MEMBER ->
+                        "That person isn't in this chat."
+                    CallParticipantException.Code.BLOCKED ->
+                        "You can't add this person to the call."
+                    CallParticipantException.Code.SESSION_INACTIVE ->
+                        "Please sign in again."
+                    CallParticipantException.Code.OTHER ->
+                        "Couldn't add that person to the call."
+                }
+                val error = when (rejected.code) {
+                    CallParticipantException.Code.NOT_A_PARTICIPANT,
+                    CallParticipantException.Code.NOT_CHAT_MEMBER,
+                    CallParticipantException.Code.BLOCKED ->
+                        AppError.Forbidden(reason, rejected)
+                    CallParticipantException.Code.SESSION_INACTIVE ->
+                        AppError.Unauthorized(reason, rejected)
+                    CallParticipantException.Code.CALL_NOT_LIVE,
+                    CallParticipantException.Code.ALREADY_PARTICIPANT ->
+                        AppError.Validation(reason, rejected)
+                    CallParticipantException.Code.OTHER ->
+                        AppError.Unknown(reason, rejected)
+                }
+                AppResult.Failure(error)
             } catch (t: Throwable) {
                 AppResult.Failure(ErrorMapper.map(t))
             }
