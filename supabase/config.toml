@@ -412,3 +412,53 @@ enabled = true
 # declarative_schema_path = "./schemas"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Edge Function authentication posture
+# ═══════════════════════════════════════════════════════════════════════════════
+# Every function below authenticates its caller itself by exchanging the
+# Authorization header at /auth/v1/user. Declaring verify_jwt explicitly means
+# `supabase functions deploy` cannot silently inherit a different default, and
+# the repo records which endpoints are reachable without a user JWT.
+#
+# Only `send-fcm-push` is public at the gateway. It is server-to-server: the
+# caller is either the service role itself or a database webhook presenting
+# `x-webhook-secret`, and it rejects anything else before touching FCM. A user
+# JWT would never be presented, so gateway verification would block it.
+# `supabase/tests/test_function_auth_posture.py` enforces this list.
+
+[functions.chain-wallet]
+verify_jwt = true
+
+[functions.create-call]
+verify_jwt = true
+
+[functions.delete-account-secure]
+verify_jwt = true
+
+[functions.firebase-token]
+verify_jwt = true
+
+[functions.friend-event-push]
+verify_jwt = true
+
+[functions.link-preview]
+verify_jwt = true
+
+[functions.livekit-token]
+verify_jwt = true
+
+[functions.play-integrity]
+verify_jwt = true
+
+[functions.send-fcm-push]
+verify_jwt = false
+
+[functions.translate-message]
+verify_jwt = true
+
+[functions.view-once-photo]
+verify_jwt = true
+
+[functions.virtual-card]
+verify_jwt = true

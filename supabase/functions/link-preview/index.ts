@@ -135,8 +135,10 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Method not allowed. Use POST." }, 405);
   }
 
-  // This endpoint runs with gateway verify_jwt=false; an arbitrary
-  // Authorization header must NOT authorize server-side network requests.
+  // The gateway verifies the JWT (verify_jwt = true in supabase/config.toml),
+  // but that only proves the token is signed. This endpoint fetches arbitrary
+  // URLs server-side, so it re-checks the caller against /auth/v1/user and
+  // refuses to treat an arbitrary Authorization header as authorization.
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!/^Bearer [A-Za-z0-9._~-]{20,}$/.test(authHeader) ||
       !SUPABASE_URL || !SUPABASE_ANON_KEY) {

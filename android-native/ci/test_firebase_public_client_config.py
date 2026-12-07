@@ -17,6 +17,10 @@ sys.path.insert(0, str(ROOT / "ci"))
 # the already-enabled Android CI public-Firebase-config test gate.
 sys.path.insert(0, str(ROOT.parent / "firebase" / "tests"))
 from test_firestore_security_rules import FirebaseRulesHardeningTests  # noqa: F401
+# Same reason: the Edge Function auth posture lives in supabase/config.toml,
+# and this gate is what runs on `supabase/functions/**` changes.
+sys.path.insert(0, str(ROOT.parent / "supabase" / "tests"))
+from test_function_auth_posture import FunctionAuthPostureTests  # noqa: F401
 
 
 def setUpModule() -> None:
