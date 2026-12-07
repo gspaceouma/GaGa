@@ -1,4 +1,23 @@
 -- Run after the migration inside BEGIN/ROLLBACK. All identities are test fixtures.
+--
+-- The transaction wrapper is not optional. Two things depend on it:
+--
+--   1. Safety. This suite inserts into auth.users, public.users,
+--      public.friendships, public.blocked_users and public.chats, and it runs
+--      `alter table public.messages disable trigger gaga_push_on_messages`.
+--      Without a wrapper, executing the file against a live database leaves
+--      four fixture accounts, a fixture chat and a permanently disabled push
+--      trigger behind. ALTER TABLE is transactional in PostgreSQL, so the
+--      trigger comes back on ROLLBACK.
+--
+--   2. Meaning. Every assertion below switches identity with
+--      `set local role authenticated`. SET LOCAL only has an effect inside a
+--      transaction block; outside one PostgreSQL ignores it with a warning and
+--      the statements keep running as the connecting (owner) role. Row level
+--      security is bypassed for the owner, so without BEGIN the suite would
+--      report "passed" while testing nothing at all.
+begin;
+
 insert into auth.users(id) values
  ('90abc100-0000-4000-a000-000000000001'),('90abc200-0000-4000-a000-000000000002'),
  ('90abc300-0000-4000-a000-000000000003'),('90abc400-0000-4000-a000-000000000004');
@@ -77,4 +96,6 @@ reset role;
 do $$ begin
  if exists(select 1 from auth.users where id='90abc400-0000-4000-a000-000000000004') then raise exception 'Fresh session deletion failed'; end if;
 end $$;
+rollback;
+
 select 'owner, friend, stranger, blocked account, invalid patch, message admission, request acceptance: passed' as result;
