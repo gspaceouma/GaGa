@@ -4,6 +4,8 @@ import app.gagachat.feature.chat.presentation.opensMediaViewer
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import android.provider.ContactsContract
@@ -50,6 +52,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NearMe
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Poll
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -167,6 +170,10 @@ fun MessageBubble(
     modifier: Modifier = Modifier,
     onLongPressAt: ((Message, Rect) -> Unit)? = null,
     onOpenContact: (Message) -> Unit = {},
+    /** Briefly tint this bubble after a jump-to-message lands on it. */
+    highlighted: Boolean = false,
+    /** The signed-in user has bookmarked this message. */
+    isStarred: Boolean = false,
 ) {
     var actionBounds by remember(message.localId) { mutableStateOf<Rect?>(null) }
     val bubbleColor = if (isOutgoing) {
@@ -220,12 +227,21 @@ fun MessageBubble(
                 Spacer(Modifier.width(GagaDimens.space8))
             }
             Column(modifier = Modifier.widthIn(max = bubbleWidth), horizontalAlignment = if (isOutgoing) Alignment.End else Alignment.Start) {
+                // A jump-to-message briefly washes the target bubble in the
+                // accent colour, then fades back. Without this the list simply
+                // teleports and the user cannot tell which row was the target.
+                val highlightAlpha by animateFloatAsState(
+                    targetValue = if (highlighted) 0.28f else 0f,
+                    animationSpec = tween(durationMillis = if (highlighted) 120 else 600),
+                    label = "jumpHighlight",
+                )
                 Column(
                     modifier = Modifier
                         .widthIn(max = bubbleWidth)
                         .onGloballyPositioned { actionBounds = it.boundsInWindow() }
                         .clip(shape)
                         .background(if (isSticker) Color.Transparent else bubbleColor)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = highlightAlpha))
                         .combinedClickable(
                             onClick = {
                                 when {
@@ -298,6 +314,7 @@ fun MessageBubble(
                             contentColor = contentColor,
                             onRetry = onRetry,
                             showTick = !showStatusCaption,
+                            isStarred = isStarred,
                             // Trailing-aligned but content-sized: the meta row must not
                             // stretch the bubble to its 320dp cap (F03). A short message
                             // now hugs its text instead of filling a wide bubble.
@@ -1586,12 +1603,22 @@ private fun MessageMeta(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     showTick: Boolean = true,
+    isStarred: Boolean = false,
 ) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (isStarred && !message.isDeleted) {
+            Icon(
+                Icons.Filled.Star,
+                contentDescription = "Saved to Saved Messages",
+                tint = contentColor.copy(alpha = 0.9f),
+                modifier = Modifier.size(11.dp),
+            )
+            Spacer(Modifier.width(GagaDimens.space4))
+        }
         if (message.editedAt != null && !message.isDeleted) {
             Text(
                 text = "edited",

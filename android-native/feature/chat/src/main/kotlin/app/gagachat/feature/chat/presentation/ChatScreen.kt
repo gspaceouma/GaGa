@@ -41,6 +41,8 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Poll
@@ -155,6 +157,7 @@ import app.gagachat.feature.chat.presentation.components.rememberContactPicker
 import app.gagachat.feature.chat.presentation.components.rememberDocumentOpener
 import app.gagachat.feature.chat.presentation.components.rememberDocumentSaver
 import app.gagachat.feature.chat.presentation.components.rememberMediaPicker
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private data class ScannedChatDocument(
@@ -381,6 +384,8 @@ fun ChatRoute(
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var infoMessage by remember { mutableStateOf<Message?>(null) }
+    // Local id of the bubble briefly highlighted after a jump-to-message.
+    var highlightedLocalId by remember { mutableStateOf<String?>(null) }
     var dismissedPlanMessageId by remember { mutableStateOf<String?>(null) }
     // Requests RECORD_AUDIO the first time the mic is tapped, then starts the
     // recording. If the user denies, the ViewModel surfaces an actionable notice.
@@ -672,13 +677,21 @@ fun ChatRoute(
                                     it.localId == target.localId
                                 }
                                 if (idx >= 0) {
+                                    // Flash the quoted bubble so the user can see
+                                    // *which* message they jumped to, not just
+                                    // that the list moved.
+                                    highlightedLocalId = target.localId
                                     scope.launch {
                                         // reverseLayout: scroll index = size - 1 - idx
                                         val target0 = visible.size - 1 - idx
                                         listState.animateScrollToItem(target0)
+                                        delay(JUMP_HIGHLIGHT_MS)
+                                        if (highlightedLocalId == target.localId) highlightedLocalId = null
                                     }
                                 }
                             },
+                            highlightedLocalId = highlightedLocalId,
+                            savedMessageIds = state.savedMessageIds,
                         )
                     }
 
@@ -976,7 +989,7 @@ fun ChatRoute(
                     viewModel.deleteForMe(selected)
                     viewModel.selectMessage(null)
                 },
-                onSave = { viewModel.saveMessage(selected); viewModel.selectMessage(null) },
+                onSave = { viewModel.toggleStar(selected); viewModel.selectMessage(null) },
                 onSaveToDevice = {
                     viewModel.selectMessage(null)
                     documentSaver.save(selected)
@@ -1029,6 +1042,7 @@ fun ChatRoute(
                     selectedIds = setOf(selected.localId)
                     viewModel.selectMessage(null)
                 },
+                isStarred = selected.serverMessageId?.let { it in state.savedMessageIds } == true,
             )
         }
 
@@ -1364,11 +1378,14 @@ private fun MessageActionSheet(
     onPoll: () -> Unit,
     onMessageInfo: () -> Unit,
     onSelectMultiple: () -> Unit,
+    isStarred: Boolean,
 ) {
     val capabilities = message.actionCapabilities(currentUserId)
     val canEdit = capabilities.canEdit
     val canCopy = capabilities.canCopy
     val canDelete = capabilities.canDeleteForEveryone
+    val canTranslate = capabilities.canTranslate
+    val canStar = capabilities.canStar
     var showAdvancedActions by remember(message.localId) { mutableStateOf(false) }
     val smartSuggestions = remember(message.text, isGroup) {
         SmartActionDetector.detect(message.text, isGroup)
@@ -1382,7 +1399,14 @@ private fun MessageActionSheet(
                 if (!message.isDeleted) {
                     if (message.type == MessageType.VIDEO && !message.isViewOnce) add(MessageMenuAction("Silent play", Icons.AutoMirrored.Filled.VolumeOff, onSilentPlay))
                     if (!message.isViewOnce) add(MessageMenuAction("Forward", Icons.AutoMirrored.Outlined.Forward, onForward))
-                    if (!message.isViewOnce) add(MessageMenuAction("Favourite", Icons.Filled.Bookmark, onSave))
+                    if (canStar) add(
+                        MessageMenuAction(
+                            label = if (isStarred) "Unstar" else "Star",
+                            icon = if (isStarred) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                            onClick = onSave,
+                        )
+                    )
+                    if (canTranslate) add(MessageMenuAction("Translate", Icons.Outlined.Language, onTranslate))
                     add(MessageMenuAction("Delete", Icons.Filled.Delete) { deleteOptions = true })
                     add(MessageMenuAction("Select", Icons.Outlined.Checklist, onSelectMultiple))
                     add(MessageMenuAction("Quote", Icons.AutoMirrored.Outlined.Reply, onReply))
@@ -1429,7 +1453,6 @@ private fun MessageActionSheet(
                 ActionRow(Icons.Outlined.NotificationsActive, "Remind me", onRemind)
                 ActionRow(Icons.AutoMirrored.Outlined.ReceiptLong, "Create expense", onExpense)
                 ActionRow(Icons.Outlined.Group, "Split bill", onSplitBill)
-                if (canCopy) ActionRow(Icons.Outlined.Language, "Translate", onTranslate)
                 if (hasLocationAction) {
                     HorizontalDivider(modifier = Modifier.padding(vertical = GagaDimens.space4))
                     Text("Location actions", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = GagaDimens.space24, vertical = GagaDimens.space8))
@@ -1588,6 +1611,10 @@ private fun MessageList(
     linkPreviews: Map<String, LinkPreview>,
     onRequestLinkPreview: (String) -> Unit,
     onOpenContact: (Message) -> Unit,
+    /** Local id of the message to flash after a jump-to-message, or null. */
+    highlightedLocalId: String? = null,
+    /** Server ids the user has bookmarked, so each bubble can show its star. */
+    savedMessageIds: Set<String> = emptySet(),
 ) {
     // Newest at the bottom: reverse the list and use reverseLayout so the view
     // stays pinned to the latest message without manual scroll math.
@@ -1705,6 +1732,8 @@ private fun MessageList(
                     showLeadingAvatar = isRunEnd,
                     grouped = sameRunAsAbove,
                     showStatusCaption = isOutgoing && message.localId == newestOutgoingLocalId,
+                    highlighted = message.localId == highlightedLocalId,
+                    isStarred = message.serverMessageId?.let { it in savedMessageIds } == true,
                 )
             }
         }
@@ -1725,6 +1754,9 @@ private fun MessageList(
 
 /** Messages from one sender closer than this are rendered as one visual run. */
 private const val CONSECUTIVE_MESSAGE_WINDOW_MS = 5 * 60 * 1000L
+
+/** How long a jumped-to bubble stays highlighted before fading back. */
+private const val JUMP_HIGHLIGHT_MS = 1_400L
 
 /** A thin "New messages" rule separating read from unread history. */
 @Composable
