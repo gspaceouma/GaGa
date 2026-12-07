@@ -24,6 +24,11 @@ import app.gagachat.core.data.repository.BlockRepository
 import app.gagachat.core.data.repository.ConversationRepository
 import app.gagachat.core.data.repository.FriendsRepository
 import app.gagachat.core.data.repository.LinkPreviewRepository
+import app.gagachat.core.data.media.MediaCompressionPolicy
+import app.gagachat.core.data.media.Sticker
+import app.gagachat.core.data.media.StickerCatalog
+import app.gagachat.core.data.media.StickerPack
+import app.gagachat.core.data.media.StickerStore
 import app.gagachat.core.data.repository.MediaRepository
 import app.gagachat.core.data.repository.MessageRepository
 import app.gagachat.core.data.repository.SavedPlacesRepository
@@ -228,6 +233,8 @@ class ChatViewModel @Inject constructor(
     private val settingsCenter: SettingsCenterPreferences,
     private val draftStore: DraftStore,
     private val soundPlayer: app.gagachat.core.data.media.GagaSoundPlayer,
+    private val stickerCatalog: StickerCatalog,
+    private val stickerStore: StickerStore,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -682,7 +689,7 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun sendMedia(uri: Uri, kind: String, caption: String? = null) {
+    fun sendMedia(uri: Uri, kind: String, caption: String? = null, originalQuality: Boolean = false) {
         if (!beginMediaSend()) return
         viewModelScope.launch {
             val session = authRepository.sessionFlow.value
@@ -697,20 +704,24 @@ class ChatViewModel @Inject constructor(
                 else -> MessageType.FILE
             }
 
-            // Fail early with actionable, per-type validation rather than queueing
-            // media that can never be delivered (V3.0 Sprint B, checklist row #6).
-            // Images are normalized to a high-quality JPEG when very large; videos
-            // keep original quality but are bounded by size and duration. Audio and
-            // documents now have their own explicit caps instead of silently
-            // inheriting the 100 MB global ceiling.
-            val limit = mediaUploadLimit(type)
-            if (resolved.third > limit) {
-                error.value = "This ${mediaKindLabel(type)} is too large. " +
-                    "Maximum size is ${mediaUploadLimitMb(type)} MB."
-                return@launch
+            // Images are compressed inside [MediaRepository] under an explicit
+            // policy, and the per-type cap is applied to the *compressed* bytes,
+            // so a large camera photo is no longer rejected before it has had a
+            // chance to shrink. Every other type keeps original quality and is
+            // bounded by size and duration here for an early, actionable error
+            // (V3.0 Sprint B, checklist row #6).
+            if (type != MessageType.IMAGE) {
+                val limit = mediaUploadLimit(type)
+                if (resolved.third > limit) {
+                    error.value = "This ${mediaKindLabel(type)} is too large. " +
+                        "Maximum size is ${mediaUploadLimitMb(type)} MB."
+                    return@launch
+                }
             }
-            if (type == MessageType.IMAGE) {
-                resolved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { compressLargeImage(resolved) }
+            val compression = if (originalQuality) {
+                MediaCompressionPolicy.ORIGINAL
+            } else {
+                MediaCompressionPolicy.HIGH
             }
             var durationMs: Long? = null
             if (type == MessageType.VIDEO || type == MessageType.AUDIO) {
@@ -731,6 +742,7 @@ class ChatViewModel @Inject constructor(
                 type = type,
                 durationMs = durationMs,
                 caption = caption,
+                compression = compression,
             )
             if (result is AppResult.Failure) error.value = result.error.toUserMessage()
         }
@@ -773,6 +785,70 @@ class ChatViewModel @Inject constructor(
      * Each photo is resolved and (if very large) compressed exactly like a single
      * image send, then queued together so the recipient sees one album bubble.
      */
+    // ---- Stickers -----------------------------------------------------------
+
+    private val _stickerPacks = kotlinx.coroutines.flow.MutableStateFlow<List<StickerPack>>(emptyList())
+    val stickerPacks: kotlinx.coroutines.flow.StateFlow<List<StickerPack>> = _stickerPacks
+
+    /** Recently-used sticker asset paths, most recent first. */
+    val recentStickers: kotlinx.coroutines.flow.StateFlow<List<String>> = stickerStore.recents
+
+    private var stickersLoaded = false
+
+    /** Loads the bundled packs once; safe to call every time the tray opens. */
+    fun loadStickers() {
+        if (stickersLoaded) return
+        stickersLoaded = true
+        viewModelScope.launch {
+            runCatching { stickerCatalog.packs() }.getOrNull()?.let { _stickerPacks.value = it }
+        }
+    }
+
+    /**
+     * Sends a bundled sticker as an IMAGE message flagged [Message.sticker].
+     *
+     * The asset is copied into the cache first because the upload pipeline works
+     * on real files (and needs a stable path across a retry after process death).
+     * Stickers are sent at ORIGINAL quality: they are already small, flat PNGs and
+     * re-encoding them would only add JPEG artefacts around the transparent edges.
+     */
+    fun sendSticker(sticker: Sticker) {
+        if (!beginMediaSend()) return
+        viewModelScope.launch {
+            val session = authRepository.sessionFlow.value
+            val copied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val out = java.io.File(
+                        context.cacheDir,
+                        "gaga_sticker_${System.currentTimeMillis()}_${sticker.id}.png",
+                    )
+                    context.assets.open(sticker.assetPath).use { input ->
+                        out.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    out
+                }.getOrNull()
+            }
+            if (copied == null) {
+                error.value = "Couldn't load that sticker."
+                return@launch
+            }
+            stickerStore.recordUse(sticker.assetPath)
+            val result = mediaRepository.enqueueUpload(
+                conversationId = conversationId,
+                senderId = currentUserId,
+                senderName = session?.displayName,
+                senderAvatar = myAvatar.value,
+                localPath = copied.absolutePath,
+                mime = "image/png",
+                size = copied.length(),
+                type = MessageType.IMAGE,
+                sticker = true,
+                compression = MediaCompressionPolicy.ORIGINAL,
+            )
+            if (result is AppResult.Failure) error.value = result.error.toUserMessage()
+        }
+    }
+
     fun sendImageAlbum(uris: List<Uri>, caption: String?, originalQuality: Boolean = false) {
         if (uris.isEmpty()) return
         if (!beginMediaSend()) return
@@ -789,15 +865,9 @@ class ChatViewModel @Inject constructor(
                 error.value = "One or more selected photos couldn't be read. Review the album and try again."
                 return@launch
             }
-            val imageLimit = mediaUploadLimit(MessageType.IMAGE)
-            if (baseItems.filterNotNull().any { it.third > imageLimit }) {
-                error.value = "One or more photos exceed ${mediaUploadLimitMb(MessageType.IMAGE)} MB. " +
-                    "Remove the large photo and try again."
-                return@launch
-            }
-            val resolved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                baseItems.filterNotNull().map { if (originalQuality) it else compressLargeImage(it) }
-            }
+            // Compression and the size cap both happen inside the repository, so
+            // the reviewed selection is never silently dropped here.
+            val resolved = baseItems.filterNotNull()
             val items = resolved.map { AlbumUploadItem(it.first, it.second, it.third) }
             val result = mediaRepository.enqueueAlbumUpload(
                 conversationId = conversationId,
@@ -806,6 +876,11 @@ class ChatViewModel @Inject constructor(
                 senderAvatar = myAvatar.value,
                 items = items,
                 caption = caption,
+                compression = if (originalQuality) {
+                    MediaCompressionPolicy.ORIGINAL
+                } else {
+                    MediaCompressionPolicy.HIGH
+                },
             )
             if (result is AppResult.Failure) error.value = result.error.toUserMessage()
         }
@@ -826,25 +901,6 @@ class ChatViewModel @Inject constructor(
             r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
         } finally { r.release() }
     }.getOrNull()
-
-    private fun compressLargeImage(input: Triple<String, String, Long>): Triple<String, String, Long> {
-        if (input.third <= 4L * 1024 * 1024) return input
-        return runCatching {
-            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(input.first, options)
-            var sample = 1
-            while (options.outWidth / sample > 2048 || options.outHeight / sample > 2048) sample *= 2
-            val bitmap = BitmapFactory.decodeFile(input.first, BitmapFactory.Options().apply { inSampleSize = sample })
-                ?: return input
-            val out = java.io.File(
-                context.cacheDir,
-                "gaga_photo_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}.jpg",
-            )
-            out.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
-            bitmap.recycle()
-            Triple(out.absolutePath, "image/jpeg", out.length())
-        }.getOrDefault(input)
-    }
 
     /**
      * Starts a voice recording. Requires RECORD_AUDIO; the caller is responsible

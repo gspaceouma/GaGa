@@ -142,6 +142,8 @@ fun MessageComposer(
     /** Opens the authoritative wallet ledger (payment history) screen. */
     onOpenPaymentHistory: () -> Unit = {},
     onTranslateDraft: () -> Unit = {},
+    /** Opens the bundled sticker tray. */
+    onOpenStickers: () -> Unit = {},
     /** `chats.enterToSend` — Enter sends the message instead of inserting a newline. */
     enterToSend: Boolean = true,
     modifier: Modifier = Modifier,
@@ -350,6 +352,7 @@ fun MessageComposer(
                 onSplitBill = { showAttachSheet = false; onSplitBill() },
                 onOpenPaymentHistory = { showAttachSheet = false; onOpenPaymentHistory() },
                 onTranslateDraft = { showAttachSheet = false; onTranslateDraft() },
+                onOpenStickers = { showAttachSheet = false; onOpenStickers() },
             )
         }
     }
@@ -413,9 +416,11 @@ private fun AttachmentSheet(
     onSplitBill: () -> Unit,
     onOpenPaymentHistory: () -> Unit,
     onTranslateDraft: () -> Unit,
+    onOpenStickers: () -> Unit,
 ) {
     var moneyExpanded by remember { mutableStateOf(false) }
     val mediaOptions = listOf(
+        AttachItem(Icons.Outlined.EmojiEmotions, "Stickers", onOpenStickers),
         AttachItem(Icons.Outlined.Image, "Photos", onPickImage),
         AttachItem(Icons.Outlined.CameraAlt, "Camera", onTakePhoto),
         AttachItem(Icons.Filled.Videocam, "Video", onPickVideo),

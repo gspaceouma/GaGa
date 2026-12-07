@@ -5,6 +5,7 @@ import app.gagachat.core.common.di.DispatcherProvider
 import app.gagachat.core.common.network.NetworkMonitor
 import app.gagachat.core.common.util.IdGenerator
 import app.gagachat.core.common.util.TimeProvider
+import app.gagachat.core.data.media.MediaCompressor
 import app.gagachat.core.data.preferences.SettingsCenterPreferences
 import app.gagachat.core.database.dao.MessageDao
 import app.gagachat.core.database.dao.UploadDao
@@ -55,6 +56,7 @@ class MediaUploadNetworkPolicyTest {
         timeProvider = mockk<TimeProvider>(relaxed = true),
         dispatchers = dispatchers(d),
         outboxScheduler = mockk<OutboxScheduler>(relaxed = true),
+        compressor = mockk<MediaCompressor>(relaxed = true),
         settingsCenter = settingsCenter,
         networkMonitor = networkMonitor,
         applicationScope = scope,

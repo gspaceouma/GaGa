@@ -183,6 +183,7 @@ fun MessageEntity.toDomain(): Message = Message(
     pollQuestion = pollQuestion,
     pollOptions = parseStringList(pollOptions),
     scheduledAt = scheduledAt,
+    sticker = sticker,
 )
 
 fun Message.toEntity(): MessageEntity = MessageEntity(
@@ -223,6 +224,7 @@ fun Message.toEntity(): MessageEntity = MessageEntity(
     pollQuestion = pollQuestion,
     pollOptions = encodeStringList(pollOptions),
     scheduledAt = scheduledAt,
+    sticker = sticker,
 )
 
 // ---- Attachment ----

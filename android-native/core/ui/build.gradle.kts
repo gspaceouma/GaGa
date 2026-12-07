@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.androidx.compose.animation)
     implementation(libs.coil.compose)
     implementation(libs.coil.video)
+    implementation(libs.coil.gif)
     api(libs.zxing.core)
     implementation(libs.kotlinx.coroutines.android)
 

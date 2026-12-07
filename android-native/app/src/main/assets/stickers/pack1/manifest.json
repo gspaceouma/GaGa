@@ -1,0 +1,135 @@
+{
+  "id": "pack1",
+  "name": "GaGa Basics",
+  "stickers": [
+    {
+      "id": "smile",
+      "file": "smile.png",
+      "tags": [
+        "happy",
+        "smile"
+      ]
+    },
+    {
+      "id": "grin",
+      "file": "grin.png",
+      "tags": [
+        "happy",
+        "laugh"
+      ]
+    },
+    {
+      "id": "wink",
+      "file": "wink.png",
+      "tags": [
+        "wink",
+        "playful"
+      ]
+    },
+    {
+      "id": "love",
+      "file": "love.png",
+      "tags": [
+        "love",
+        "heart"
+      ]
+    },
+    {
+      "id": "cool",
+      "file": "cool.png",
+      "tags": [
+        "cool",
+        "chill"
+      ]
+    },
+    {
+      "id": "wow",
+      "file": "wow.png",
+      "tags": [
+        "wow",
+        "surprise"
+      ]
+    },
+    {
+      "id": "sad",
+      "file": "sad.png",
+      "tags": [
+        "sad",
+        "sorry"
+      ]
+    },
+    {
+      "id": "cry",
+      "file": "cry.png",
+      "tags": [
+        "cry",
+        "sad"
+      ]
+    },
+    {
+      "id": "laugh",
+      "file": "laugh.png",
+      "tags": [
+        "laugh",
+        "party"
+      ]
+    },
+    {
+      "id": "angry",
+      "file": "angry.png",
+      "tags": [
+        "angry",
+        "mad"
+      ]
+    },
+    {
+      "id": "sleepy",
+      "file": "sleepy.png",
+      "tags": [
+        "sleep",
+        "tired"
+      ]
+    },
+    {
+      "id": "party",
+      "file": "party.png",
+      "tags": [
+        "party",
+        "celebrate"
+      ]
+    },
+    {
+      "id": "thumbsup",
+      "file": "thumbsup.png",
+      "tags": [
+        "ok",
+        "yes",
+        "like"
+      ]
+    },
+    {
+      "id": "fire",
+      "file": "fire.png",
+      "tags": [
+        "fire",
+        "hot"
+      ]
+    },
+    {
+      "id": "heart",
+      "file": "heart.png",
+      "tags": [
+        "heart",
+        "love"
+      ]
+    },
+    {
+      "id": "star",
+      "file": "star.png",
+      "tags": [
+        "star",
+        "favourite"
+      ]
+    }
+  ]
+}

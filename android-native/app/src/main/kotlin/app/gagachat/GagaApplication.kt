@@ -22,6 +22,7 @@ import app.gagachat.core.data.updates.UpdatePreferences
 import coil.imageLoader
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import coil.decode.ImageDecoderDecoder
 import coil.decode.VideoFrameDecoder
 import dagger.hilt.android.HiltAndroidApp
 import okhttp3.OkHttpClient
@@ -237,7 +238,11 @@ class GagaApplication : Application(), Configuration.Provider, ImageLoaderFactor
             }
             .build()
         return ImageLoader.Builder(this)
-            .components { add(VideoFrameDecoder.Factory()) }
+            .components {
+                add(VideoFrameDecoder.Factory())
+                // Animated GIF/WebP support for the GIF picker and sticker tray.
+                add(ImageDecoderDecoder.Factory())
+            }
             .okHttpClient(client)
             .build()
     }

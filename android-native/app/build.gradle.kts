@@ -43,8 +43,8 @@ android {
 
     defaultConfig {
         applicationId = "gagachat.app"
-        versionCode = 89
-        versionName = "2.9.6"
+        versionCode = 90
+        versionName = "2.10.0"
 
         // LiveKit ships its WebRTC native libraries for the two ABIs every real
         // Android phone uses (64-bit and 32-bit ARM). Restricting the set keeps
@@ -221,6 +221,7 @@ dependencies {
     // decoder so video message thumbnails render real frames).
     implementation(libs.coil.compose)
     implementation(libs.coil.video)
+    implementation(libs.coil.gif)
     // OkHttp is used to customise Coil's HTTP client (identifying User-Agent for
     // third-party basemap tiles + shared connection pool).
     implementation(libs.okhttp)

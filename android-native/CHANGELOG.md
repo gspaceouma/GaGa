@@ -4,6 +4,63 @@ All notable changes to the GaGa Chat native Android app are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.10.0] — versionCode 90
+
+**Media release. Room moves 12 → 13 with an additive migration only, so every
+existing install upgrades in place and no data is dropped. The signing identity
+is unchanged: direct-download APKs and Play uploads still use the production
+certificate pinned in `ci/signing-identities.json`.**
+
+### Added
+- **Sticker tray.** `core/data/media/StickerCatalog.kt` reads the bundled pack
+  manifests from `app/src/main/assets/stickers/` and `StickerStore.kt` keeps the
+  24 most recently used stickers in a dedicated DataStore. `StickerTray`
+  renders a Recent strip above one section per pack in a four-column grid, and
+  the composer's attachment sheet opens it as a modal bottom sheet. A sticker is
+  sent as an ordinary `IMAGE` message carrying a `sticker` flag, so it reuses
+  the existing upload, outbox and retry paths instead of adding a second message
+  type. `MessageBubble` renders a sticker as a transparent 132 dp tile with no
+  bubble chrome and no metadata row.
+- **Two-pass image compression.** `MediaCompressionPolicy` (`ORIGINAL`, `HIGH`,
+  `BALANCED`) and `MediaCompressor` replace the presentation-layer helper that
+  used to live in `ChatViewModel`. The compressor decodes bounds first, derives a
+  power-of-two `inSampleSize`, performs a true `createScaledBitmap` downscale to
+  the policy's long edge, applies the EXIF rotation, re-encodes as JPEG and
+  discards the result if it is not actually smaller. GIF, HEIC and HEIF are
+  passed through untouched.
+- **Animated GIF support.** Coil now registers `ImageDecoderDecoder` alongside
+  `VideoFrameDecoder`, so GIFs animate on API 28+ instead of rendering as a
+  still first frame.
+
+### Changed
+- **Upload limits now apply to post-compression bytes.** `MediaRepository`
+  compresses before it enforces the per-kind size cap, so a 12 MB camera photo
+  that compresses to 900 KB is accepted instead of rejected. The album path
+  compresses every item first, caps the sum of the compressed sizes, and cleans
+  up temporary files if the album is refused.
+- **"Original quality" is now a real policy.** The composer's original-quality
+  toggle selects `MediaCompressionPolicy.ORIGINAL` end to end instead of
+  skipping a single call site.
+
+### Fixed
+- **Compression was applied to one path only.** It previously ran in the
+  ViewModel for single image sends and never for albums, documents or
+  voice notes, and it ignored EXIF orientation, so portrait photos could arrive
+  sideways.
+- **`supabase/tests` CI gate.** The duplicate-state harness and its suite moved
+  to `supabase/tests/dup_consolidation/` with their own runner, matching the
+  `wallet_ledger/` precedent, so `test_supabase_sql_suites.py` no longer treats
+  them as unregistered suites that mutate data without a transaction.
+
+### Build
+- **Gradle wrapper committed.** `android-native/gradlew`, `gradlew.bat` and
+  `gradle/wrapper/gradle-wrapper.jar` are now tracked, so the build no longer
+  depends on a pre-installed Gradle 8.11.1 on the machine or the CI image.
+- **`android-native/BUILDING.md`** documents the exact toolchain, the
+  `ci/prepare.py` step that generates the gitignored `google-services.json` and
+  `local.properties`, and how to sign a candidate locally without ever
+  mistaking a sandbox key for the production one.
+
 ## [2.9.6] — versionCode 89
 
 **Design and workflow release. No schema change: Room stays at v12, so existing

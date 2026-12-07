@@ -1169,6 +1169,7 @@ class DefaultMessageRepository @Inject constructor(
                 message.contactUserId?.let { put("contact_user_id", it) }
             }
             message.liveExpiresAt?.let { put("live_expires_at", it) }
+            if (message.sticker) put("sticker", true)
             if (!message.pollQuestion.isNullOrBlank() && message.pollOptions.isNotEmpty()) {
                 putJsonObject("poll") {
                     put("question", message.pollQuestion.orEmpty())

@@ -77,4 +77,9 @@ data class MessageEntity(
      * instant. Added in schema v7.
      */
     val scheduledAt: Long? = null,
+    /**
+     * True when this IMAGE message is a sticker. Stickers render without a bubble
+     * card and at a fixed size. Added in schema v13.
+     */
+    val sticker: Boolean = false,
 )
