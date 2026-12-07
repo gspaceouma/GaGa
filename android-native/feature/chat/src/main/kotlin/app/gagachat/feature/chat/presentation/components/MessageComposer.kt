@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Description
@@ -87,7 +88,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.gagachat.core.model.Mention
 import app.gagachat.core.model.Message
+import app.gagachat.core.model.activeMentionQuery
+import app.gagachat.core.model.applyMention
 import app.gagachat.core.ui.component.MessengerQuickCircle
 import app.gagachat.core.ui.theme.GagaDimens
 import app.gagachat.core.ui.theme.MessengerTokens
@@ -146,6 +150,18 @@ fun MessageComposer(
     onOpenStickers: () -> Unit = {},
     /** `chats.enterToSend` — Enter sends the message instead of inserting a newline. */
     enterToSend: Boolean = true,
+    /**
+     * Everyone who can be `@mentioned` here, already excluding the signed-in
+     * user. An empty list simply means the picker never opens.
+     */
+    mentionCandidates: List<Mention> = emptyList(),
+    /**
+     * False when this is an announcements-only group and the viewer is not an
+     * owner/admin. The server rejects such sends anyway (trigger
+     * `enforce_announcements_only`); hiding the composer turns a guaranteed
+     * failure into a clear explanation.
+     */
+    canPost: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var showAttachSheet by remember { mutableStateOf(false) }
@@ -177,10 +193,36 @@ fun MessageComposer(
             androidx.compose.material3.HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
             )
+            if (!canPost) {
+                AnnouncementsOnlyBanner()
+            } else {
             if (editingMessage != null && !isRecording) {
                 EditBanner(message = editingMessage, onCancel = onCancelEdit)
             } else if (replyTo != null && !isRecording) {
                 ReplyPreview(message = replyTo, onCancel = onCancelReply)
+            }
+            // The `@` picker is derived from the draft, not from a separate
+            // visibility flag: it opens exactly while the caret sits inside a
+            // mention token and closes the moment the token is completed or
+            // abandoned. That keeps it correct across edits, deletes and
+            // cursor moves without any extra state to keep in sync.
+            val mentionQuery = if (isRecording) null else activeMentionQuery(draft)
+            val mentionSuggestions = if (mentionQuery == null) {
+                emptyList()
+            } else {
+                mentionCandidates
+                    .filter { it.displayName.contains(mentionQuery.query, ignoreCase = true) }
+                    .take(MAX_MENTION_SUGGESTIONS)
+            }
+            if (mentionSuggestions.isNotEmpty() && mentionQuery != null) {
+                MentionSuggestions(
+                    candidates = mentionSuggestions,
+                    query = mentionQuery.query,
+                    onPick = { mention ->
+                        val (next, _) = applyMention(draft, mentionQuery, mention)
+                        onDraftChange(next)
+                    },
+                )
             }
             if (showEmojiPanel && !isRecording) {
                 EmojiPanel(onPick = { emoji -> onDraftChange(draft + emoji) })
@@ -327,6 +369,7 @@ fun MessageComposer(
                     }
                 }
             }
+            }
         }
     }
 
@@ -359,6 +402,40 @@ fun MessageComposer(
 }
 
 @Composable
+/**
+ * Shown in place of the input when an announcements-only group is viewed by a
+ * non-admin. Purely informational — the enforcement lives in the database.
+ */
+@Composable
+private fun AnnouncementsOnlyBanner() {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space12)
+            .testTag("chat-announcements-only-banner"),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space12),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Outlined.Campaign,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(GagaDimens.space12))
+            Text(
+                "Only admins can post in this group",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 private fun ComposerPrimaryAction(onClick: () -> Unit, icon: ImageVector, label: String, enabled: Boolean = true) {
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(44.dp)) {
         Box(Modifier.size(38.dp).clip(CircleShape)
@@ -846,6 +923,79 @@ private fun EmojiPanel(onPick: (String) -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** How many names the `@` picker shows before the user has to type more. */
+private const val MAX_MENTION_SUGGESTIONS = 6
+
+/**
+ * The `@` autocomplete strip that sits directly above the input row.
+ *
+ * It is a plain row of chips rather than a dropdown anchored to the caret: the
+ * composer lives at the bottom of the screen with the keyboard already covering
+ * most of it, so anything that floats upward from the caret would fight the IME
+ * for the same space. Chips in the composer's own column stay above the
+ * keyboard and never overlap the field being typed into.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MentionSuggestions(
+    candidates: List<Mention>,
+    query: String,
+    onPick: (Mention) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GagaDimens.space12)
+            .testTag("chat-mention-suggestions"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(GagaDimens.space8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            candidates.forEach { candidate ->
+                Surface(
+                    onClick = { onPick(candidate) },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Person,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = candidate.displayName,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        if (query.isNotEmpty() && candidates.isEmpty()) {
+            // Unreachable today (the caller only renders the strip when there
+            // is at least one match) but kept so the composable is honest if
+            // the filtering rule changes.
+            Text(
+                text = "No one matches @$query",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
         }
     }
 }

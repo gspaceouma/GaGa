@@ -151,6 +151,9 @@ fun GroupInfoScreen(
                         enabled = conversation != null && access.isMember && !action.isBusy && !action.isUploadingAvatar,
                         onPinnedChange = viewModel::setPinned,
                         onMutedChange = viewModel::setMuted,
+                        announcementsOnly = group.announcementsOnly,
+                        announcementsEnabled = access.canManageMembers && !action.isBusy,
+                        onAnnouncementsChange = viewModel::setAnnouncements,
                     )
                     GagaSectionHeader("Members (${group.memberCount})")
                     OutlinedTextField(

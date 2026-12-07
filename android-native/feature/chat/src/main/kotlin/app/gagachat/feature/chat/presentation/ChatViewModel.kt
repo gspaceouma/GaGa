@@ -44,6 +44,7 @@ import app.gagachat.core.model.Conversation
 import app.gagachat.core.model.ConversationMember
 import app.gagachat.core.model.ConversationType
 import app.gagachat.core.model.LinkPreview
+import app.gagachat.core.model.Mention
 import app.gagachat.core.model.Message
 import app.gagachat.core.model.PinnedMessage
 import app.gagachat.core.model.sharedContactAccountId
@@ -52,6 +53,8 @@ import app.gagachat.core.model.MessageType
 import app.gagachat.core.model.SavedPlace
 import app.gagachat.core.model.SplitBillMath
 import app.gagachat.core.model.User
+import app.gagachat.core.model.extractMentions
+import app.gagachat.core.model.mentionableMembers
 import app.gagachat.core.model.UserStatus
 import app.gagachat.core.ui.util.TimeFormat
 import app.gagachat.core.ui.util.toUserMessage
@@ -137,8 +140,25 @@ data class ChatUiState(
      * vs outlined star on each bubble and the "Star"/"Unstar" menu label.
      */
     val savedMessageIds: Set<String> = emptySet(),
+    /**
+     * Everyone who can be `@mentioned` in this chat, already excluding the
+     * signed-in user. Empty in a direct chat until the member list loads, which
+     * is why the composer hides the suggestion panel rather than showing an
+     * empty one.
+     */
+    val mentionCandidates: List<Mention> = emptyList(),
+    /** True when this group restricts posting to owners/admins. */
+    val announcementsOnly: Boolean = false,
 ) {
     val isEditing: Boolean get() = editingMessage != null
+
+    /**
+     * Whether the signed-in user may send here. Always true outside an
+     * announcements-only group; inside one, only owners/admins qualify.
+     */
+    val canPost: Boolean
+        get() = !announcementsOnly ||
+            members.firstOrNull { it.userId == currentUserId }?.isAdmin == true
 
     /** True when at least one outgoing message is still queued for delivery. */
     val hasQueued: Boolean get() = messages.any { it.status == MessageStatus.PENDING }
@@ -512,6 +532,16 @@ class ChatViewModel @Inject constructor(
             isGroup = conversation?.type != null && conversation.type != ConversationType.DIRECT,
             memberCount = conversation?.members?.size ?: 0,
             members = conversation?.members ?: emptyList(),
+            mentionCandidates = mentionableMembers(
+                conversation?.members.orEmpty().map { member ->
+                    Mention(
+                        userId = member.userId,
+                        displayName = member.displayName?.takeIf { it.isNotBlank() }
+                            ?: member.userId.take(8),
+                    )
+                },
+                currentUserId,
+            ),
             isSearching = flags.isSearching,
             searchQuery = flags.searchQuery,
             searchResults = flags.searchResults,
@@ -522,6 +552,7 @@ class ChatViewModel @Inject constructor(
             chatBackground = chatBackgroundSelection.background,
             hasCustomChatBackground = chatBackgroundSelection.isConversationOverride,
             isMuted = conversation?.isMuted ?: false,
+            announcementsOnly = conversation?.announcementsOnly ?: false,
         )
     }.combine(draft) { ui, text -> ui.copy(draft = text) }
         .combine(messageRepository.observePinnedMessages(conversationId)) { ui, pins -> ui.copy(pinnedMessages = pins) }
@@ -653,6 +684,13 @@ class ChatViewModel @Inject constructor(
                 senderAvatar = myAvatar.value,
                 text = text,
                 replyToMessageId = replyId,
+                // Resolve `@Name` against the loaded member list at send time.
+                // The picker is only an autocomplete; the text is the source of
+                // truth, so a mention typed by hand still notifies.
+                mentions = extractMentions(
+                    text = text,
+                    members = state.value.mentionCandidates,
+                ),
             )
             if (result is AppResult.Failure) {
                 // The optimistic row was never created, so nothing is queued:

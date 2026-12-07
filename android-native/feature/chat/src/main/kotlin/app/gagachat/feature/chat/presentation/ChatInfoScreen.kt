@@ -223,6 +223,9 @@ fun ChatInfoRoute(
                 enabled = state.conversationLoaded && !settingsBusy,
                 onPinnedChange = viewModel::setPinned,
                 onMutedChange = viewModel::setMuted,
+                disappearingSeconds = state.disappearingSeconds,
+                disappearingEnabled = state.disappearingLoaded && !settingsBusy,
+                onDisappearingChange = viewModel::setDisappearing,
             )
 
             // The gallery must use the same private-media URL resolver as the

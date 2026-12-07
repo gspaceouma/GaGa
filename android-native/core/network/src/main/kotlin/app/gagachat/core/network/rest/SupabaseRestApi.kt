@@ -44,8 +44,12 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.time.Instant
 import javax.inject.Inject
@@ -99,6 +103,34 @@ class SupabaseRestApi @Inject constructor(
             auth(); contentType(ContentType.Application.Json)
             setBody(buildJsonObject { put("p_defaults", patch) })
         }.body()
+
+    /**
+     * Per-chat disappearing-message override.
+     *
+     * Returns the override in seconds, or `null` when this chat inherits the
+     * account-wide default. `0` means "never expire in this chat". The RPC
+     * checks chat membership before answering, so a stale conversation id
+     * fails loudly instead of silently returning a default.
+     */
+    suspend fun getChatDisappearing(chatId: String): Int? =
+        client.post("${config.restUrl}/rpc/gaga_get_chat_disappearing") {
+            auth(); contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("p_chat_id", chatId) })
+        }.body<JsonElement>().jsonPrimitive.contentOrNull?.toIntOrNull()
+
+    /**
+     * Writes the per-chat override. Pass `null` to inherit the account default
+     * and `0` to disable expiry for this chat. The server rejects any other
+     * duration, so the UI cannot persist a value the trigger would misread.
+     */
+    suspend fun saveChatDisappearing(chatId: String, seconds: Int?): Int? =
+        client.post("${config.restUrl}/rpc/gaga_save_chat_disappearing") {
+            auth(); contentType(ContentType.Application.Json)
+            setBody(buildJsonObject {
+                put("p_chat_id", chatId)
+                put("p_seconds", seconds)
+            })
+        }.body<JsonElement>().jsonPrimitive.contentOrNull?.toIntOrNull()
 
     suspend fun validateIncomingCall(callId: String, callerId: String? = null): Boolean =
         client.post("${config.restUrl}/rpc/gaga_validate_call") {
@@ -1041,6 +1073,26 @@ class SupabaseRestApi @Inject constructor(
             parameter("id", "eq.$id")
             parameter("limit", 1)
         }.body<List<GroupRow>>().firstOrNull()
+
+    /**
+     * Announcements-only mode for a group. Members can read it (the composer
+     * needs it to decide whether to disable itself); only owners and admins can
+     * write it, which the RPC enforces independently of the UI.
+     */
+    suspend fun getGroupAnnouncements(groupId: String): Boolean =
+        client.post("${config.restUrl}/rpc/gaga_group_announcements") {
+            auth(); contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("p_group_id", groupId) })
+        }.body<JsonElement>().jsonPrimitive.booleanOrNull ?: false
+
+    suspend fun setGroupAnnouncements(groupId: String, enabled: Boolean): Boolean =
+        client.post("${config.restUrl}/rpc/gaga_group_set_announcements") {
+            auth(); contentType(ContentType.Application.Json)
+            setBody(buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_enabled", enabled)
+            })
+        }.body<JsonElement>().jsonPrimitive.booleanOrNull ?: false
 
     suspend fun createGroupAtomic(
         id: String,

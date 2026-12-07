@@ -23,6 +23,12 @@ data class Group(
      * so groups created before circles existed keep working.
      */
     @SerialName("circle_type") val circleType: CircleType = CircleType.GENERAL,
+    /**
+     * Announcements-only mode: when true, only owners and admins may post. The
+     * server enforces this in `gaga_private.enforce_announcements_only()`; the
+     * flag here only drives the composer and the settings switch.
+     */
+    @SerialName("announcements_only") val announcementsOnly: Boolean = false,
     val members: List<GroupMember> = emptyList(),
 ) {
     val memberCount: Int get() = members.size
