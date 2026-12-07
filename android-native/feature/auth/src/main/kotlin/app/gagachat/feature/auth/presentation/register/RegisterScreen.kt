@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gagachat.core.network.config.SupabaseConfig
 import app.gagachat.core.ui.component.GagaBrandHeader
 import app.gagachat.core.ui.component.GagaPasswordField
 import app.gagachat.core.ui.component.GagaPrimaryButton

@@ -7,6 +7,7 @@ import app.gagachat.core.data.repository.AuthRepository
 import app.gagachat.core.data.repository.FriendsRepository
 import app.gagachat.core.data.repository.UserRepository
 import app.gagachat.core.model.FriendRequest
+import app.gagachat.core.model.ProfileLink
 import app.gagachat.core.model.User
 import app.gagachat.core.ui.util.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
