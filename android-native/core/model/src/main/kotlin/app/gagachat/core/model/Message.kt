@@ -60,6 +60,9 @@ data class Message(
     // Local-only scheduled-send instant (epoch millis). Non-null only while the
     // message is waiting in the SCHEDULED state; never serialised to the backend.
     @SerialName("scheduled_at") val scheduledAt: Long? = null,
+    // True when this IMAGE message is a sticker: rendered without a bubble card,
+    // at a fixed size, and never re-compressed on the way out.
+    @SerialName("sticker") val sticker: Boolean = false,
 ) {
     /** Authoritative timestamp for ordering: server time when available, else client. */
     val sortTimestamp: Long get() = createdAtServer ?: createdAtClient

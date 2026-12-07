@@ -179,7 +179,9 @@ fun MessageBubble(
     } else {
         GagaTheme.extraColors.onIncomingBubble
     }
-    val richCard = !message.isDeleted && message.type in setOf(MessageType.IMAGE, MessageType.VIDEO, MessageType.LOCATION)
+    // A sticker is a bare image: no bubble card, no meta row, no padding.
+    val isSticker = !message.isDeleted && message.sticker
+    val richCard = !message.isDeleted && message.type in setOf(MessageType.IMAGE, MessageType.VIDEO, MessageType.LOCATION) && !isSticker
     val shape = if (isOutgoing) OutgoingBubbleShape else IncomingBubbleShape
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -223,7 +225,7 @@ fun MessageBubble(
                         .widthIn(max = bubbleWidth)
                         .onGloballyPositioned { actionBounds = it.boundsInWindow() }
                         .clip(shape)
-                        .background(bubbleColor)
+                        .background(if (isSticker) Color.Transparent else bubbleColor)
                         .combinedClickable(
                             onClick = {
                                 when {
@@ -241,7 +243,18 @@ fun MessageBubble(
                                 }
                             },
                         )
-                        .padding(horizontal = if (richCard) 4.dp else 10.dp, vertical = if (richCard) 4.dp else 6.dp),
+                        .padding(
+                            horizontal = when {
+                                isSticker -> 0.dp
+                                richCard -> 4.dp
+                                else -> 10.dp
+                            },
+                            vertical = when {
+                                isSticker -> 0.dp
+                                richCard -> 4.dp
+                                else -> 6.dp
+                            },
+                        ),
                 ) {
                     if (message.forwardedFrom != null && !message.isDeleted) {
                         ForwardedLabel(contentColor = contentColor)
@@ -277,18 +290,20 @@ fun MessageBubble(
                             onRequestLinkPreview = onRequestLinkPreview,
                         )
                     }
-                    Spacer(Modifier.height(GagaDimens.space2))
-                    MessageMeta(
-                        message = message,
-                        isOutgoing = isOutgoing,
-                        contentColor = contentColor,
-                        onRetry = onRetry,
-                        showTick = !showStatusCaption,
-                        // Trailing-aligned but content-sized: the meta row must not
-                        // stretch the bubble to its 320dp cap (F03). A short message
-                        // now hugs its text instead of filling a wide bubble.
-                        modifier = Modifier.align(Alignment.End),
-                    )
+                    if (!isSticker) {
+                        Spacer(Modifier.height(GagaDimens.space2))
+                        MessageMeta(
+                            message = message,
+                            isOutgoing = isOutgoing,
+                            contentColor = contentColor,
+                            onRetry = onRetry,
+                            showTick = !showStatusCaption,
+                            // Trailing-aligned but content-sized: the meta row must not
+                            // stretch the bubble to its 320dp cap (F03). A short message
+                            // now hugs its text instead of filling a wide bubble.
+                            modifier = Modifier.align(Alignment.End),
+                        )
+                    }
                 }
                 if (message.hasReactions) {
                     Spacer(Modifier.height(GagaDimens.space2))
@@ -480,6 +495,7 @@ private fun MessageContent(
                 contentColor = contentColor,
                 onRetry = onRetry,
                 onClick = { onMediaClick(message) },
+                sticker = message.sticker,
             )
         }
         MessageType.VIDEO -> MediaVideo(
@@ -831,6 +847,7 @@ private fun MediaImage(
     contentColor: Color,
     onRetry: () -> Unit,
     onClick: () -> Unit,
+    sticker: Boolean = false,
 ) {
     val gate = rememberGatedRemoteUrl(message.localId, message.mediaUrl)
     val model = rememberExistingLocalMedia(message.localMediaPath) ?: gate.url
@@ -840,10 +857,21 @@ private fun MediaImage(
     val status = mediaStatus(message, hasPreview = hasPreview, gated = gate.needsPrompt)
     Box(
         modifier = Modifier
-            .width(232.dp).aspectRatio(aspect)
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .then(
+                if (sticker) {
+                    // Fixed square, no card chrome: a sticker should look like it
+                    // was placed on the chat, not framed by a photo bubble.
+                    Modifier.size(132.dp)
+                } else {
+                    Modifier.width(232.dp).aspectRatio(aspect)
+                },
+            )
+            .clip(RoundedCornerShape(if (sticker) 8.dp else 16.dp))
+            .then(
+                if (sticker) Modifier else Modifier
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
             .clickable(enabled = hasPreview || gate.needsPrompt) {
                 if (gate.needsPrompt) gate.requestLoad() else onClick()
             },

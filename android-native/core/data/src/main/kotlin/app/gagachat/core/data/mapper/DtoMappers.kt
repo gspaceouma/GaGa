@@ -113,6 +113,7 @@ fun MessageRow.toDomain(): Message {
         liveUpdatedAt = meta?.long("live_updated_at"),
         pollQuestion = meta?.obj("poll")?.string("question"),
         pollOptions = meta?.obj("poll")?.stringList("options") ?: emptyList(),
+        sticker = meta?.boolean("sticker") ?: false,
     )
 }
 
@@ -138,6 +139,9 @@ private fun JsonObject.stringList(key: String): List<String> =
 
 private fun JsonObject.long(key: String): Long? =
     this[key]?.jsonPrimitive?.content?.toLongOrNull()
+
+private fun JsonObject.boolean(key: String): Boolean? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull()
 
 private fun JsonObject.string(key: String): String? =
     (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }

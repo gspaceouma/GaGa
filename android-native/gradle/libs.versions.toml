@@ -18,6 +18,7 @@ kotlinxSerialization = "1.7.3"
 kotlinxCoroutines = "1.9.0"
 kotlinxDatetime = "0.6.1"
 coil = "2.7.0"
+exifinterface = "1.3.7"
 securityCrypto = "1.1.0-alpha06"
 firebaseBom = "33.7.0"
 credentials = "1.6.0"
@@ -122,6 +123,11 @@ kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime",
 # Coil (image loading with memory + disk cache)
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 coil-video = { group = "io.coil-kt", name = "coil-video", version.ref = "coil" }
+# Animated GIF decoding for the sticker/GIF tray and image bubbles.
+coil-gif = { group = "io.coil-kt", name = "coil-gif", version.ref = "coil" }
+
+# EXIF orientation, so a camera photo is never uploaded sideways after re-encoding.
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
 # QR codes (pure-Java core, no Android runtime needed)
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }

@@ -46,7 +46,7 @@ import app.gagachat.core.database.entity.UserEntity
         SyncStateEntity::class,
         ChatPinnedMessageEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 abstract class GagaDatabase : RoomDatabase() {
@@ -63,6 +63,17 @@ abstract class GagaDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "gaga.db"
+
+        /**
+         * v12 → v13: mark IMAGE messages that are stickers so they render without
+         * a bubble card and at a fixed size. Additive only, defaults to 0, so every
+         * existing photo keeps its current appearance.
+         */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN sticker INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         /** v11 → v12: cache shared conversation-level message pins. */
         val MIGRATION_11_12 = object : Migration(11, 12) {

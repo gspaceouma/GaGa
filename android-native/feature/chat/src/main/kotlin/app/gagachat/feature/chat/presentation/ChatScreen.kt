@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.ui.geometry.Rect
+import app.gagachat.feature.chat.presentation.components.StickerTray
 import app.gagachat.feature.chat.presentation.components.MessageActionsPopup
 import app.gagachat.feature.chat.presentation.components.MessageActionGrid
 import app.gagachat.feature.chat.presentation.components.MessageMenuAction
@@ -268,6 +269,8 @@ fun ChatRoute(
     val isRefreshingLocation by viewModel.isRefreshingLocation.collectAsStateWithLifecycle()
     val savedPlaces by viewModel.savedPlaces.collectAsStateWithLifecycle()
     val linkPreviews by viewModel.linkPreviews.collectAsStateWithLifecycle()
+    val stickerPacks by viewModel.stickerPacks.collectAsStateWithLifecycle()
+    val recentStickers by viewModel.recentStickers.collectAsStateWithLifecycle()
     val enterToSend by viewModel.enterToSend.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
@@ -364,6 +367,7 @@ fun ChatRoute(
     var forwardingMessage by remember { mutableStateOf<Message?>(null) }
     var showBackgroundPicker by remember { mutableStateOf(false) }
     var showPollComposer by remember { mutableStateOf(false) }
+    var showStickerTray by remember { mutableStateOf(false) }
     var pollSeedQuestion by remember { mutableStateOf("") }
     var splitSourceMessage by remember { mutableStateOf<Message?>(null) }
     // Opened from the composer's "Money" section, where there is no source
@@ -768,6 +772,10 @@ fun ChatRoute(
                         if (state.draft.isBlank()) scope.launch { snackbarHostState.showSnackbar("Write a message first, then translate it.") }
                         else translateDraftOpen = true
                     },
+                    onOpenStickers = {
+                        viewModel.loadStickers()
+                        showStickerTray = true
+                    },
                     isRecording = state.isRecording,
                     recordingElapsedMs = state.recordingElapsedMs,
                     recordingLevels = state.recordingLevels,
@@ -1108,6 +1116,32 @@ fun ChatRoute(
                     showSchedulePicker = false
                 },
             )
+        }
+
+        if (showStickerTray) {
+            val stickerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { showStickerTray = false },
+                sheetState = stickerSheetState,
+            ) {
+                Text(
+                    text = "Stickers",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space4),
+                )
+                StickerTray(
+                    packs = stickerPacks,
+                    recentAssetPaths = recentStickers,
+                    onPick = { sticker ->
+                        viewModel.sendSticker(sticker)
+                        showStickerTray = false
+                    },
+                )
+                androidx.compose.foundation.layout.Spacer(
+                    Modifier.padding(bottom = GagaDimens.space16),
+                )
+            }
         }
 
         if (showBackgroundPicker) {

@@ -9,6 +9,8 @@ import app.gagachat.core.common.result.AppResult
 import app.gagachat.core.common.util.IdGenerator
 import app.gagachat.core.common.util.MediaFileTypes
 import app.gagachat.core.common.util.TimeProvider
+import app.gagachat.core.data.media.MediaCompressionPolicy
+import app.gagachat.core.data.media.MediaCompressor
 import app.gagachat.core.database.dao.MessageDao
 import app.gagachat.core.database.dao.UploadDao
 import app.gagachat.core.database.mapper.toDomain
@@ -67,6 +69,10 @@ interface MediaRepository {
         type: MessageType,
         durationMs: Long? = null,
         caption: String? = null,
+        /** How the photo is re-encoded before upload. Ignored for non-images. */
+        compression: MediaCompressionPolicy = MediaCompressionPolicy.HIGH,
+        /** Marks the message as a sticker so bubbles render it without a card. */
+        sticker: Boolean = false,
     ): AppResult<Message>
 
     /**
@@ -81,6 +87,8 @@ interface MediaRepository {
         senderAvatar: String?,
         items: List<AlbumUploadItem>,
         caption: String?,
+        /** How each photo is re-encoded before upload. */
+        compression: MediaCompressionPolicy = MediaCompressionPolicy.HIGH,
     ): AppResult<Message>
 
     /** Requeue failed media instead of sending an empty message RPC. */
@@ -103,6 +111,7 @@ class DefaultMediaRepository @Inject constructor(
     private val timeProvider: TimeProvider,
     private val dispatchers: DispatcherProvider,
     private val outboxScheduler: OutboxScheduler,
+    private val compressor: MediaCompressor,
     private val settingsCenter: SettingsCenterPreferences,
     private val networkMonitor: NetworkMonitor,
     @ApplicationScope private val applicationScope: CoroutineScope,
@@ -125,11 +134,18 @@ class DefaultMediaRepository @Inject constructor(
         type: MessageType,
         durationMs: Long?,
         caption: String?,
+        compression: MediaCompressionPolicy,
+        sticker: Boolean,
     ): AppResult<Message> = withContext(dispatchers.io) {
+        // Re-encode first so the per-type cap is applied to the bytes that will
+        // actually be uploaded. Previously a 40 MB camera photo was rejected as
+        // "too large" even though the 2048 px version would have been ~1 MB.
+        val media = compressor.compress(localPath, mime, size, compression)
         // Per-type cap (V3.0 Sprint B): audio and documents used to share the
         // 100 MB global ceiling, so oversized items were queued and failed late.
         val limit = mediaUploadLimit(type)
-        if (size > limit) {
+        if (media.size > limit) {
+            media.temporaryFile()?.delete()
             return@withContext AppResult.Failure(
                 AppError.Validation(
                     "This ${mediaKindLabel(type)} is too large. " +
@@ -153,10 +169,11 @@ class DefaultMediaRepository @Inject constructor(
             senderName = senderName,
             senderAvatar = senderAvatar,
             uploadProgress = 0,
-            localMediaPath = localPath,
-            mediaMime = mime,
-            mediaSize = size,
+            localMediaPath = media.path,
+            mediaMime = media.mime,
+            mediaSize = media.size,
             mediaDurationMs = durationMs,
+            sticker = sticker,
         )
         messageDao.upsert(message.toEntity())
 
@@ -164,9 +181,9 @@ class DefaultMediaRepository @Inject constructor(
             uploadId = uploadId,
             clientMessageId = clientMessageId,
             conversationId = conversationId,
-            localPath = localPath,
-            mime = mime,
-            size = size,
+            localPath = media.path,
+            mime = media.mime,
+            size = media.size,
             type = type,
             state = UploadState.QUEUED,
         )
@@ -184,12 +201,20 @@ class DefaultMediaRepository @Inject constructor(
         senderAvatar: String?,
         items: List<AlbumUploadItem>,
         caption: String?,
+        compression: MediaCompressionPolicy,
     ): AppResult<Message> = withContext(dispatchers.io) {
         if (items.isEmpty()) {
             return@withContext AppResult.Failure(AppError.Validation("No photos selected"))
         }
+        // Compress first, then enforce the cap on the bytes we will actually
+        // upload. Doing it the other way round rejected photos that would have
+        // fitted comfortably once re-encoded.
+        val compressed = items.map { item ->
+            compressor.compress(item.localPath, item.mime, item.size, compression)
+        }
         val imageLimit = mediaUploadLimit(MessageType.IMAGE)
-        if (items.any { it.size > imageLimit }) {
+        if (compressed.any { it.size > imageLimit }) {
+            compressed.forEach { it.temporaryFile()?.delete() }
             return@withContext AppResult.Failure(
                 AppError.Validation(
                     "One or more photos exceed ${mediaUploadLimitMb(MessageType.IMAGE)} MB.",
@@ -210,24 +235,24 @@ class DefaultMediaRepository @Inject constructor(
             senderName = senderName,
             senderAvatar = senderAvatar,
             uploadProgress = 0,
-            localMediaPath = items.first().localPath,
-            mediaMime = items.first().mime,
-            mediaSize = items.sumOf { it.size },
+            localMediaPath = compressed.first().path,
+            mediaMime = compressed.first().mime,
+            mediaSize = compressed.sumOf { it.size },
             // Local copies let the album grid render every tile instantly while
             // the uploads are in flight; they are replaced by the durable remote
             // URLs in [processQueue] once every photo has landed.
-            mediaUrls = items.map { it.localPath },
+            mediaUrls = compressed.map { it.path },
         )
         messageDao.upsert(message.toEntity())
 
         // One durable upload row per photo. Rows are inserted in the user's chosen
         // order and drained by rowid, so the album preserves that order (F13).
-        items.forEach { item ->
+        compressed.forEach { item ->
             val upload = PendingUpload(
                 uploadId = idGenerator.newUploadId(),
                 clientMessageId = clientMessageId,
                 conversationId = conversationId,
-                localPath = item.localPath,
+                localPath = item.path,
                 mime = item.mime,
                 size = item.size,
                 type = MessageType.IMAGE,

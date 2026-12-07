@@ -221,6 +221,7 @@ dependencies {
     // decoder so video message thumbnails render real frames).
     implementation(libs.coil.compose)
     implementation(libs.coil.video)
+    implementation(libs.coil.gif)
     // OkHttp is used to customise Coil's HTTP client (identifying User-Agent for
     // third-party basemap tiles + shared connection pool).
     implementation(libs.okhttp)
