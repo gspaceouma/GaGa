@@ -2,9 +2,17 @@
 
 GaGa Chat is a real-time messaging and calling product. **This repository contains
 the native Android application** (Kotlin + Jetpack Compose) plus the static
-marketing / download website served at [gagachat.app](https://gagachat.app). The
+marketing / download website served at
+[oumaga-chat-app.web.app](https://oumaga-chat-app.web.app). The
 legacy React/Vite web client and its Data Connect / Web Push tooling have been
 removed; the Android app is the single app publish target.
+
+> **Hosting note.** The `gagachat.app` custom domain is currently unverified at
+> its registrar and publishes no address record, so Firebase Hosting's default
+> domain `oumaga-chat-app.web.app` (and `oumaga-chat-app.firebaseapp.com`) is the
+> canonical public host. `gagachat.app` stays in every allow-list as a fallback
+> so it starts working again the moment the domain is restored. See
+> [docs/DNS_OUTAGE_GAGACHAT_APP_2026-12-06.md](docs/DNS_OUTAGE_GAGACHAT_APP_2026-12-06.md).
 
 | | |
 | --- | --- |

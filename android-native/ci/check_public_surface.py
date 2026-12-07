@@ -47,7 +47,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 
-APP_LINK_HOST = "gagachat.app"
+# The host Android must be able to verify App Links against. `gagachat.app` is
+# the suspended custom domain: it publishes no A/AAAA record, so checking it
+# here reported a permanent, unfixable failure. The Firebase Hosting default
+# domain serves the same tree and resolves to Firebase's front end, so it is the
+# host the release surface is actually verified on. The legacy domain is still
+# reported below as informational so a restore is noticed.
+APP_LINK_HOST = "oumaga-chat-app.web.app"
+LEGACY_APP_LINK_HOST = "gagachat.app"
 EXPECTED_IPS = {"199.36.158.100"}
 FALLBACK_BASE = "https://oumaga-chat-app.web.app"
 TIMEOUT = 20
@@ -143,6 +150,17 @@ def check_app_link_host(report: Report) -> None:
         True,
         f"{APP_LINK_HOST} -> {sorted(addresses)}, assetlinks.json has "
         f"{len(document)} statement(s)",
+    )
+    # Informational only: the legacy custom domain is expected to be dark while
+    # its registrar verification is outstanding. Recording it means a restore is
+    # visible in the report instead of silently unnoticed.
+    legacy = resolve(LEGACY_APP_LINK_HOST)
+    report.add(
+        "legacy-app-link-host",
+        True,
+        f"{LEGACY_APP_LINK_HOST} -> {sorted(legacy)}" if legacy
+        else f"{LEGACY_APP_LINK_HOST} does not resolve (expected while suspended)",
+        required=False,
     )
 
 
