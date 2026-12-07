@@ -59,6 +59,58 @@ class DeploymentGateTest(unittest.TestCase):
             "package: name='other.app' versionCode='75' versionName='2.8.20'",
         ])
 
+    # ---- Rollback guard ----
+
+    def run_guard(self, live):
+        """Drive deploy() past artifact verification with the given live manifests."""
+        (self.root / "hosting/public/app-updates/android.json").write_text(json.dumps(self.manifest))
+
+        def fake_urlopen(url, timeout=0):
+            if "app-updates" in url:
+                if url in live:
+                    return io.BytesIO(json.dumps(live[url]).encode())
+                raise deployment.urllib.error.URLError("name does not resolve")
+            return io.BytesIO(self.payload)
+
+        outputs = [
+            "Signer #1 certificate SHA-256 digest: " + self.pin,
+            "package: name='gagachat.app' versionCode='75' versionName='2.8.20'",
+        ]
+        with mock.patch.object(deployment, "ROOT", self.root), \
+                mock.patch.object(deployment.urllib.request, "urlopen", side_effect=fake_urlopen), \
+                mock.patch.object(deployment.shutil, "which", side_effect=lambda name: name), \
+                mock.patch.object(deployment.subprocess, "check_output", side_effect=outputs), \
+                mock.patch.object(deployment, "google_token") as credential:
+            with self.assertRaises(AssertionError) as raised:
+                deployment.deploy(publish=True)
+            credential.assert_not_called()
+        return str(raised.exception)
+
+    def test_rollback_guard_fails_closed_when_no_live_manifest_is_reachable(self):
+        """The guard used to read only gagachat.app, which has no DNS.
+
+        That made every deploy die with a URLError. It must now say so plainly
+        instead of publishing blind.
+        """
+        message = self.run_guard({})
+        self.assertIn("no live manifest reachable", message)
+
+    def test_rollback_guard_compares_against_the_highest_host(self):
+        """A stale copy on one host must not authorise a rollback on another."""
+        message = self.run_guard({
+            deployment.LIVE_MANIFEST_URLS[0]: {"latestVersionCode": 74},
+            deployment.LIVE_MANIFEST_URLS[1]: {"latestVersionCode": 90},
+        })
+        self.assertIn("rollback", message)
+        self.assertIn("90", message)
+
+    def test_rollback_guard_reads_the_fallback_host_when_the_canonical_one_is_down(self):
+        """The canonical host being unresolvable must not block a forward deploy."""
+        message = self.run_guard({
+            deployment.LIVE_MANIFEST_URLS[1]: {"latestVersionCode": 90},
+        })
+        self.assertIn("rollback", message)
+
 
 if __name__ == "__main__":
     unittest.main()
