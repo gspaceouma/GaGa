@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gagachat.core.network.config.SupabaseConfig
 import app.gagachat.core.ui.component.GagaBrandHeader
 import app.gagachat.core.ui.component.GagaPasswordField
 import app.gagachat.core.ui.component.GagaPrimaryButton
@@ -171,8 +172,17 @@ fun RegisterRoute(
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                GagaTextButton(text = "Terms", onClick = { openLegal("https://gagachat.app/terms") })
-                GagaTextButton(text = "Privacy", onClick = { openLegal("https://gagachat.app/privacy") })
+                // Legal pages live on the canonical hosting host, not the
+                // suspended `gagachat.app` custom domain, so the links resolve
+                // for every user who taps them during sign-up.
+                GagaTextButton(
+                    text = "Terms",
+                    onClick = { openLegal("${SupabaseConfig.SITE_URL}/terms") },
+                )
+                GagaTextButton(
+                    text = "Privacy",
+                    onClick = { openLegal("${SupabaseConfig.SITE_URL}/privacy") },
+                )
             }
             Spacer(Modifier.height(GagaDimens.space8))
         }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PushPin
@@ -64,6 +66,7 @@ import androidx.compose.material.icons.filled.StopScreenShare
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -111,6 +114,7 @@ import app.gagachat.core.ui.theme.GagaDimens
 import app.gagachat.core.ui.theme.GagaGreen
 import app.gagachat.core.ui.theme.GagaGreenLight
 import app.gagachat.core.ui.theme.WarningAmber
+import app.gagachat.core.model.Friend
 import app.gagachat.feature.calls.call.AudioDeviceInfo
 import app.gagachat.feature.calls.call.AudioDeviceKind
 import app.gagachat.feature.calls.call.CallConnection
@@ -388,6 +392,14 @@ private fun CallSurface(
 
     var showAudioSheet by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var showAddParticipant by remember { mutableStateOf(false) }
+    val callFriends by viewModel.friends.collectAsStateWithLifecycle()
+
+    // The RPC is the authority, so the picker stays open while the request is in
+    // flight and only closes once the server confirms the invite.
+    LaunchedEffect(state.participantAddCount) {
+        if (state.participantAddCount > 0) showAddParticipant = false
+    }
     val toggleScreenShare = rememberScreenShareLauncher(viewModel, state)
 
     Box(
@@ -439,6 +451,13 @@ private fun CallSurface(
                     state.conversationId?.let { id -> { open(id) } }
                 },
                 onAudioOnly = if (state.isVideoCall) ({ viewModel.switchToAudio() }) else null,
+                // Only a live call can grow, and a locked room is closed by
+                // definition — offering the action there would always fail.
+                onAddParticipant = if (state.phase == CallPhase.CONNECTED && !state.isRoomLocked) {
+                    { showAddParticipant = true }
+                } else {
+                    null
+                },
                 onMinimise = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         activity?.let { act ->
@@ -493,6 +512,89 @@ private fun CallSurface(
             onDismiss = { showDiagnostics = false },
         )
     }
+
+    if (showAddParticipant) {
+        AddParticipantDialog(
+            friends = callFriends,
+            existingPeerIds = state.peers.map { it.identity }.toSet(),
+            isSaving = state.isAddingParticipant,
+            error = state.addParticipantError,
+            onInvite = { userId -> viewModel.addParticipant(userId) },
+            onDismiss = {
+                viewModel.clearAddParticipantError()
+                showAddParticipant = false
+            },
+        )
+    }
+}
+
+/**
+ * Friend picker for growing a live call. Friends already in the room are
+ * filtered out so the list never offers a no-op invite.
+ */
+@Composable
+private fun AddParticipantDialog(
+    friends: List<Friend>,
+    existingPeerIds: Set<String>,
+    isSaving: Boolean,
+    error: String?,
+    onInvite: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val candidates = remember(friends, existingPeerIds) {
+        friends.filter { it.user.id !in existingPeerIds }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add to call") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(GagaDimens.space8)) {
+                error?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                when {
+                    isSaving -> Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(GagaDimens.space16),
+                        contentAlignment = Alignment.Center,
+                    ) { CircularProgressIndicator() }
+
+                    candidates.isEmpty() -> Text(
+                        text = "All of your friends are already in this call.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+
+                    else -> LazyColumn(modifier = Modifier.height(280.dp)) {
+                        candidates.forEach { friend ->
+                          item(key = friend.user.id) {
+                            ListItem(
+                                headlineContent = { Text(friend.user.displayLabel) },
+                                leadingContent = {
+                                    GagaAvatar(
+                                        imageUrl = friend.user.avatar,
+                                        name = friend.user.displayLabel,
+                                        size = 40.dp,
+                                    )
+                                },
+                                modifier = Modifier.clickable(enabled = !isSaving) {
+                                    onInvite(friend.user.id)
+                                },
+                            )
+                          }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+    )
 }
 
 /**
@@ -506,6 +608,7 @@ private fun CallQuickActions(
     onDiagnostics: () -> Unit,
     onOpenChat: (() -> Unit)?,
     onAudioOnly: (() -> Unit)?,
+    onAddParticipant: (() -> Unit)?,
     onMinimise: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -524,6 +627,11 @@ private fun CallQuickActions(
         // the chat keeps the call running in the background.
         if (onOpenChat != null) {
             QuickActionButton(icon = Icons.Outlined.Chat, label = "Chat", onClick = onOpenChat)
+        }
+        // Growing a live call: only offered when the call can actually accept
+        // someone, so the button never leads to a guaranteed failure.
+        if (onAddParticipant != null) {
+            QuickActionButton(icon = Icons.Filled.PersonAdd, label = "Add", onClick = onAddParticipant)
         }
         QuickActionButton(icon = Icons.Outlined.Info, label = "Stats", onClick = onDiagnostics)
         QuickActionButton(icon = Icons.Outlined.PictureInPictureAlt, label = "Minimise", onClick = onMinimise)

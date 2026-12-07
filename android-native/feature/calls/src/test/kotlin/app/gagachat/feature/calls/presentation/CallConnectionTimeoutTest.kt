@@ -1,11 +1,14 @@
 package app.gagachat.feature.calls.presentation
 
 import androidx.lifecycle.ViewModelStore
+import app.gagachat.core.common.result.AppResult
 import app.gagachat.core.data.call.CallSignalingCoordinator
 import app.gagachat.core.data.repository.AuthRepository
 import app.gagachat.core.data.repository.CallRepository
 import app.gagachat.core.data.repository.ConversationRepository
+import app.gagachat.core.data.repository.FriendsRepository
 import app.gagachat.core.model.CallStatus
+import app.gagachat.core.model.Friend
 import app.gagachat.core.network.session.AuthSession
 import app.gagachat.feature.calls.call.AudioDeviceInfo
 import app.gagachat.feature.calls.call.CallConnection
@@ -43,6 +46,9 @@ class CallConnectionTimeoutTest {
             val calls = mockk<CallRepository>(relaxed = true)
             val auth = mockk<AuthRepository>()
             val conversations = mockk<ConversationRepository>()
+            val friends = mockk<FriendsRepository>(relaxed = true)
+            every { friends.friends } returns MutableStateFlow<List<Friend>>(emptyList())
+            coEvery { friends.refresh() } returns AppResult.Success(Unit)
             val manager = mockk<LiveKitCallManager>(relaxed = true)
             val signaling = mockk<CallSignalingCoordinator>(relaxed = true)
             val sound = mockk<CallSoundPlayer>(relaxed = true)
@@ -70,7 +76,7 @@ class CallConnectionTimeoutTest {
             every { manager.moderationNotice } returns MutableStateFlow<String?>(null)
             every { signaling.signals } returns MutableSharedFlow()
             coEvery { manager.connect(any(), any(), any(), any()) } returns true
-            val vm = CallViewModel(calls, auth, conversations, manager, signaling, sound, prefs)
+            val vm = CallViewModel(calls, auth, conversations, friends, manager, signaling, sound, prefs)
             store.put("call", vm)
             vm.prepareIncomingCall("chat", "call", false)
             runCurrent()
@@ -98,6 +104,9 @@ class CallConnectionTimeoutTest {
             val calls = mockk<CallRepository>(relaxed = true)
             val auth = mockk<AuthRepository>()
             val conversations = mockk<ConversationRepository>()
+            val friends = mockk<FriendsRepository>(relaxed = true)
+            every { friends.friends } returns MutableStateFlow<List<Friend>>(emptyList())
+            coEvery { friends.refresh() } returns AppResult.Success(Unit)
             val manager = mockk<LiveKitCallManager>(relaxed = true)
             val signaling = mockk<CallSignalingCoordinator>(relaxed = true)
             val sound = mockk<CallSoundPlayer>(relaxed = true)
@@ -127,7 +136,7 @@ class CallConnectionTimeoutTest {
             coEvery { manager.setMicrophoneEnabled(false) } returns false
             coEvery { manager.setCameraEnabled(true) } returns false
             every { manager.setSpeakerOn(true) } returns false
-            val vm = CallViewModel(calls, auth, conversations, manager, signaling, sound, prefs)
+            val vm = CallViewModel(calls, auth, conversations, friends, manager, signaling, sound, prefs)
             store.put("call", vm)
             vm.prepareIncomingCall("chat", "call", false)
             runCurrent()

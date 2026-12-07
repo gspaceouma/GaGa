@@ -720,3 +720,115 @@ was checked against the migrations that create it.
 `check_schema_coverage.py --strict` passes, and `check_settings_truth.py` passes.
 `check_public_surface.py` still fails on the known `gagachat.app` DNS suspension
 tracked in `docs/DNS_OUTAGE_GAGACHAT_APP_2026-12-06.md`.
+
+## 15. Phase 5 — circles, events, live-call invites, voice transcription
+
+This phase closes the three items that were still open in Section 6 of the
+workspace plan (voice-message transcription, group events, adding a participant
+to a live call) plus backlog item P1-1, the `CircleTool` trays that had zero
+consumers.
+
+### 15.1 The circle tool tray finally has a destination
+
+`CircleTool` was a pure enum: `GroupInfoScreen` had no tray, so every tool a
+circle advertised was a dead end. `CircleToolTray.kt` adds an explicit
+availability model rather than pretending everything works:
+
+```kotlin
+enum class CircleToolAvailability { READY, SOON }
+object CircleToolCatalog {
+    fun entries(circleType: CircleType): List<CircleToolEntry>
+    fun isReady(tool: CircleTool): Boolean
+    fun soonMessage(tool: CircleTool): String
+}
+```
+
+Only `EVENTS` is `READY`; the rest render as disabled chips whose tap shows a
+"coming soon" message instead of navigating into an empty screen. This is
+deliberate — a chip that opens a blank page is worse than a chip that says it is
+not ready. `CircleToolCatalogTest` pins the availability of every tool (5 tests)
+so a future feature cannot silently flip a chip to `READY` without a destination.
+
+### 15.2 Group events
+
+Storage is `public.group_events` with `rsvps jsonb` (`{"<uuid>": "going" |
+"maybe" | "declined"}`). The read pattern is always "one event with everyone's
+answer", so a join table would only add a round trip. RLS is enabled with **no**
+table policies, matching `group_audit_logs`: all access goes through four
+`SECURITY DEFINER` RPCs (`gaga_group_events`, `gaga_group_event_create`,
+`gaga_group_event_rsvp`, `gaga_group_event_delete`), each re-checking
+`gaga_private.session_active()` and group membership
+(`auth.uid()::text = any(groups.participants)`). Deletion is limited to the
+creator or `gaga_private.is_group_admin`, and create/delete both write a
+`group_audit_logs` row.
+
+On the client, `GroupEvent`/`EventRsvp` live in `core:model` with the derived
+questions the UI actually asks (`isUpcoming`, `isHappening`, `count`,
+`timeLabel`), `GroupEventsViewModel` owns load/create/rsvp/delete, and
+`GroupEventsScreen` is reachable from the tray via
+`groups/events/{groupId}`. `GroupEventTest` covers the boundary conditions that
+are easy to get wrong: an event is *happening* on both its start and end
+instants, an open-ended event is never "happening", and a missing RSVP is
+`null` rather than an implicit `DECLINED` (8 tests).
+
+### 15.3 Adding a participant to a live call
+
+`call_history.participant_ids` existed but nothing could append to it, so a live
+call could never grow past its original two people even though `livekit-token`
+already authorizes any id in that array. `gaga_call_add_participant` is the
+single audited write path. Its checks run in a fixed order — unauthenticated,
+session inactive, invalid request, row lock, call not found, call not live,
+caller not a participant, invitee already a participant, user not found, chat
+not found, invitee not a chat member, blocked either way — and the row is locked
+`for update` so two concurrent invites cannot drop one id.
+
+`CallParticipantPolicy` mirrors that order client-side and
+`CallParticipantPolicyTest` asserts it (7 tests, including "a finished call is
+reported before 'you are not a participant'"). The picker
+(`AddParticipantDialog` in `ActiveCallScreen`) lists friends not already in the
+room, stays open while the RPC is in flight, and closes only when the server
+confirms via `participantAddCount`. Chat membership and blocks are unknowable on
+the client, so those two are passed optimistically and the RPC remains the
+authority.
+
+### 15.4 Voice-message transcription
+
+The privacy constraint drives the design: audio must not be uploaded twice and
+the provider key must never ship in the APK. `transcribe-voice` accepts only a
+`message_id`; it re-reads the message with the caller's own JWT so RLS decides
+access, then downloads the audio itself. `isProjectStorageUrl()` requires the
+same origin as `SUPABASE_URL` and a path under `/storage/v1/object/`, which
+closes the SSRF hole an arbitrary `media_url` would otherwise open. The
+function enforces a 25 MB cap both from `content-length` and from the actual
+byte length, allows 15 ISO-639-1 language hints, and returns
+`{message_id, transcript, language, provider, model, disclosure}`.
+
+On the client, `TranscribeApi` sends `{message_id, language?}` and
+`ChatViewModel` caches results per message id: `canRequestTranscript` is the
+single gate, so a cached transcript or an in-flight request both suppress a
+second call and repeated taps never re-bill the provider. `MessageBubble`
+renders the transcript inline, with "Show transcript" / "Retry transcript"
+states and an inline error. `ChatTranscriptStateTest` covers the gate (6 tests).
+
+### 15.5 Verification
+
+No JDK or Android SDK is available here, so Gradle could not run and no APK was
+produced. Kotlin was verified statically: brace/paren/bracket balance across all
+23 touched or added Kotlin files, plus import and call-site checks for every
+symbol introduced (`GagaAvatar(imageUrl, name)`, `Friend.user`, `CallPeer.identity`,
+`GagaDimens.space*`, `SessionStore.accessToken()`).
+
+The `transcribe-voice` node suite passes 8/8, including "revoked session never
+reaches `/rest/v1/messages` or the provider", "foreign media URL is rejected",
+and "26 MB audio is rejected without a provider call". All 13 Edge Function
+suites pass, `hosting/tests` passes 41/41, and
+`check_settings_truth.py`, `verify_release_privacy.py` and
+`check_schema_coverage.py --strict` all pass.
+
+### 15.6 What still needs a human
+
+Applying the two migrations to the live Supabase project, setting
+`TRANSCRIBE_API_KEY` (and optionally `TRANSCRIBE_MODEL` / `TRANSCRIBE_API_URL`)
+as function secrets, device QA of the new picker and transcript UI, and the
+release-signing/DNS items already tracked in
+`docs/DNS_OUTAGE_GAGACHAT_APP_2026-12-06.md`.

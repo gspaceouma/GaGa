@@ -16,6 +16,7 @@ import app.gagachat.core.model.CallType
 import app.gagachat.core.model.User
 import app.gagachat.core.network.dto.CallHistoryRow
 import app.gagachat.core.network.error.ErrorMapper
+import app.gagachat.core.network.rest.CallParticipantException
 import app.gagachat.core.network.rest.SupabaseRestApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,14 @@ interface CallRepository {
     ): AppResult<CallSession>
 
     suspend fun markConnected(callId: String)
+
+    /**
+     * Invites [userId] into an in-progress call by appending them to the
+     * server-side participant list. Returns the authoritative participant
+     * list as stored by the server.
+     */
+    suspend fun addParticipant(callId: String, userId: String): AppResult<List<String>>
+
     suspend fun endCall(callId: String, status: CallStatus, durationMs: Long?)
     suspend fun syncHistory()
 
@@ -134,6 +143,54 @@ class DefaultCallRepository @Inject constructor(
     override suspend fun markConnected(callId: String) = withContext(dispatchers.io) {
         restApi.markCallConnected(callId)
     }
+
+    override suspend fun addParticipant(callId: String, userId: String): AppResult<List<String>> =
+        withContext(dispatchers.io) {
+            if (callId.isBlank() || userId.isBlank()) {
+                return@withContext AppResult.Failure(AppError.Validation("Missing call or contact id."))
+            }
+            try {
+                AppResult.Success(restApi.addCallParticipant(callId, userId))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (rejected: CallParticipantException) {
+                // A policy rejection is not a transport failure: give the user
+                // the sentence that matches the server's reason, and keep the
+                // typed code attached as the cause for logging.
+                val reason = when (rejected.code) {
+                    CallParticipantException.Code.CALL_NOT_LIVE ->
+                        "This call has already ended."
+                    CallParticipantException.Code.NOT_A_PARTICIPANT ->
+                        "You're not part of this call anymore."
+                    CallParticipantException.Code.ALREADY_PARTICIPANT ->
+                        "That person is already in this call."
+                    CallParticipantException.Code.NOT_CHAT_MEMBER ->
+                        "That person isn't in this chat."
+                    CallParticipantException.Code.BLOCKED ->
+                        "You can't add this person to the call."
+                    CallParticipantException.Code.SESSION_INACTIVE ->
+                        "Please sign in again."
+                    CallParticipantException.Code.OTHER ->
+                        "Couldn't add that person to the call."
+                }
+                val error = when (rejected.code) {
+                    CallParticipantException.Code.NOT_A_PARTICIPANT,
+                    CallParticipantException.Code.NOT_CHAT_MEMBER,
+                    CallParticipantException.Code.BLOCKED ->
+                        AppError.Forbidden(reason, rejected)
+                    CallParticipantException.Code.SESSION_INACTIVE ->
+                        AppError.Unauthorized(reason, rejected)
+                    CallParticipantException.Code.CALL_NOT_LIVE,
+                    CallParticipantException.Code.ALREADY_PARTICIPANT ->
+                        AppError.Validation(reason, rejected)
+                    CallParticipantException.Code.OTHER ->
+                        AppError.Unknown(reason, rejected)
+                }
+                AppResult.Failure(error)
+            } catch (t: Throwable) {
+                AppResult.Failure(ErrorMapper.map(t))
+            }
+        }
 
     override suspend fun endCall(callId: String, status: CallStatus, durationMs: Long?) =
         withContext(dispatchers.io) {

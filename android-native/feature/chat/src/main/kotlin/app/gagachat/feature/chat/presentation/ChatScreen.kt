@@ -692,6 +692,12 @@ fun ChatRoute(
                             },
                             highlightedLocalId = highlightedLocalId,
                             savedMessageIds = state.savedMessageIds,
+                            transcripts = state.transcripts,
+                            transcribingIds = state.transcribingMessageIds,
+                            transcriptErrors = state.transcriptErrors,
+                            onRequestTranscript = { message ->
+                                message.serverMessageId?.let(viewModel::transcribeVoiceMessage)
+                            },
                         )
                     }
 
@@ -1613,6 +1619,14 @@ private fun MessageList(
     linkPreviews: Map<String, LinkPreview>,
     onRequestLinkPreview: (String) -> Unit,
     onOpenContact: (Message) -> Unit,
+    /** Completed voice transcripts keyed by server message id. */
+    transcripts: Map<String, String> = emptyMap(),
+    /** Server message ids whose transcription is in flight. */
+    transcribingIds: Set<String> = emptySet(),
+    /** Per-message transcription failures keyed by server message id. */
+    transcriptErrors: Map<String, String> = emptyMap(),
+    /** Requests a transcript for a voice message. */
+    onRequestTranscript: (Message) -> Unit = {},
     /** Local id of the message to flash after a jump-to-message, or null. */
     highlightedLocalId: String? = null,
     /** Server ids the user has bookmarked, so each bubble can show its star. */
@@ -1736,6 +1750,10 @@ private fun MessageList(
                     showStatusCaption = isOutgoing && message.localId == newestOutgoingLocalId,
                     highlighted = message.localId == highlightedLocalId,
                     isStarred = message.serverMessageId?.let { it in savedMessageIds } == true,
+                    transcript = message.serverMessageId?.let { transcripts[it] },
+                    isTranscribing = message.serverMessageId?.let { it in transcribingIds } == true,
+                    transcriptError = message.serverMessageId?.let { transcriptErrors[it] },
+                    onRequestTranscript = onRequestTranscript,
                 )
             }
         }

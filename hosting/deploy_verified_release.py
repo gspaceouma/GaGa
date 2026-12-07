@@ -21,8 +21,8 @@ API = 'https://firebasehosting.googleapis.com/v1beta1/'
 # custom domain is canonical but may be unresolvable; the Firebase default
 # domain is the same deployment. Kept in step with AppUpdateRepository.MANIFEST_URLS.
 LIVE_MANIFEST_URLS = (
-    'https://gagachat.app/app-updates/android.json',
     'https://oumaga-chat-app.web.app/app-updates/android.json',
+    'https://gagachat.app/app-updates/android.json',
 )
 
 

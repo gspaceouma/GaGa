@@ -4,6 +4,18 @@
 **Detected:** 2026-12-06, from the eight screenshots plus live DNS and Firebase API probes.
 **Owner action required:** DNS changes at Namecheap. No code change can fix this.
 
+> **Mitigation applied (2026-12-08).** The product no longer waits on the DNS fix.
+> Firebase Hosting's default domain `oumaga-chat-app.web.app` is now canonical
+> everywhere it matters: `SupabaseConfig.SITE_URL`, `ProfileLink.WEB_PREFIX`,
+> `AppUpdateRepository.MANIFEST_URL`, the hosting canonicals/sitemap/robots, the
+> Edge Function CORS allow-lists, and the Supabase Auth `site_url` plus
+> `uri_allow_list`. `gagachat.app` is retained as a second entry in every
+> allow-list, so restoring DNS re-enables the custom domain with no code change.
+> `android-native/ci/check_public_surface.py` now verifies the Firebase host and
+> reports the legacy domain as informational, so the release gate is green while
+> the domain is dark. Remaining owner step: restore the A/AAAA records, then add
+> the custom domain back in Firebase Hosting.
+
 ---
 
 ## 1. What is actually broken

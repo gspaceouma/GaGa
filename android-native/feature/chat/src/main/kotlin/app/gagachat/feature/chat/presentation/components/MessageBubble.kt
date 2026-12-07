@@ -12,6 +12,7 @@ import android.provider.ContactsContract
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
@@ -177,6 +178,14 @@ fun MessageBubble(
     highlighted: Boolean = false,
     /** The signed-in user has bookmarked this message. */
     isStarred: Boolean = false,
+    /** Cached speech-to-text transcript for this voice message, if any. */
+    transcript: String? = null,
+    /** True while this message's transcription request is in flight. */
+    isTranscribing: Boolean = false,
+    /** Last transcription failure for this message, if any. */
+    transcriptError: String? = null,
+    /** Asks for a transcript; only wired for voice messages. */
+    onRequestTranscript: (Message) -> Unit = {},
 ) {
     var actionBounds by remember(message.localId) { mutableStateOf<Rect?>(null) }
     val bubbleColor = if (isOutgoing) {
@@ -307,6 +316,10 @@ fun MessageBubble(
                             onOpenContact = { if (selectionMode) onToggleSelect(it) else onOpenContact(it) },
                             linkPreview = linkPreview,
                             onRequestLinkPreview = onRequestLinkPreview,
+                            transcript = transcript,
+                            isTranscribing = isTranscribing,
+                            transcriptError = transcriptError,
+                            onRequestTranscript = onRequestTranscript,
                         )
                     }
                     if (!isSticker) {
@@ -479,6 +492,10 @@ private fun MessageContent(
     linkPreview: LinkPreview?,
     onRequestLinkPreview: (String) -> Unit,
     onOpenContact: (Message) -> Unit,
+    transcript: String? = null,
+    isTranscribing: Boolean = false,
+    transcriptError: String? = null,
+    onRequestTranscript: (Message) -> Unit = {},
 ) {
     if (message.isPoll) {
         PollContent(
@@ -528,7 +545,14 @@ private fun MessageContent(
             onRetry = onRetry,
             onClick = { onMediaClick(message) },
         )
-        MessageType.AUDIO -> AudioContent(message = message, contentColor = contentColor)
+        MessageType.AUDIO -> AudioContent(
+            message = message,
+            contentColor = contentColor,
+            transcript = transcript,
+            isTranscribing = isTranscribing,
+            transcriptError = transcriptError,
+            onRequestTranscript = { onRequestTranscript(message) },
+        )
         MessageType.FILE -> FileContent(
             message = message,
             contentColor = contentColor,
@@ -1230,7 +1254,14 @@ private fun formatSpeed(speed: Float): String =
     if (speed == speed.toInt().toFloat()) "${speed.toInt()}x" else "${speed}x"
 
 @Composable
-private fun AudioContent(message: Message, contentColor: Color) {
+private fun AudioContent(
+    message: Message,
+    contentColor: Color,
+    transcript: String? = null,
+    isTranscribing: Boolean = false,
+    transcriptError: String? = null,
+    onRequestTranscript: () -> Unit = {},
+) {
     val player = rememberVoicePlayer()
     val gate = rememberGatedRemoteUrl(message.localId, message.mediaUrl)
     val source = rememberExistingLocalMedia(message.localMediaPath) ?: gate.url
@@ -1349,6 +1380,64 @@ private fun AudioContent(message: Message, contentColor: Color) {
                         text = if (totalMs > 0L) TimeFormat.callDuration(totalMs) else "Voice message",
                         style = MaterialTheme.typography.labelSmall,
                         color = contentColor.copy(alpha = 0.8f),
+                    )
+                }
+            }
+        }
+
+        // Speech-to-text. The transcript is fetched on demand (never
+        // automatically) because the audio leaves the device for the provider.
+        when {
+            transcript != null -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = GagaDimens.space4),
+            ) {
+                Text(
+                    text = "Transcript",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor.copy(alpha = 0.7f),
+                )
+                Text(
+                    text = transcript,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = contentColor,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            isTranscribing -> Row(
+                modifier = Modifier.padding(top = GagaDimens.space4),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = contentColor,
+                )
+                Spacer(Modifier.width(GagaDimens.space6))
+                Text(
+                    text = "Transcribing\u2026",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor.copy(alpha = 0.8f),
+                )
+            }
+            else -> Column(modifier = Modifier.padding(top = GagaDimens.space2)) {
+                TextButton(
+                    onClick = onRequestTranscript,
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 28.dp),
+                ) {
+                    Text(
+                        text = if (transcriptError != null) "Retry transcript" else "Show transcript",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = contentColor,
+                    )
+                }
+                transcriptError?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }

@@ -1,0 +1,45 @@
+diff --git a/.github/workflows/android-repair.yml b/.github/workflows/android-repair.yml
+index 0a618c0..bf4fbee 100644
+--- a/.github/workflows/android-repair.yml
++++ b/.github/workflows/android-repair.yml
+@@ -12,6 +12,7 @@ on:
+       - 'android-native/**'
+       - 'supabase/functions/**'
+       - 'supabase/migrations/**'
++      - 'supabase/tests/**'
+       - 'firebase.json'
+       - 'firestore.rules'
+       - 'firestore.indexes.json'
+@@ -221,3 +222,32 @@ jobs:
+             android-native/core/data/build/test-results/testReleaseUnitTest/
+           if-no-files-found: warn
+           retention-days: 14
++
++  sql-policy:
++    # Replays the newest migrations against a throwaway Postgres and asserts the
++    # RPC/RLS behaviour they promise. The hosted Supabase project is not
++    # reachable from CI, so supabase/tests/local/00_stubs.sql supplies the
++    # Supabase-shaped schema (auth, gaga_private, anon/authenticated roles).
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    services:
++      postgres:
++        image: postgres:15
++        env:
++          POSTGRES_PASSWORD: postgres
++        ports:
++          - 5432:5432
++        options: >-
++          --health-cmd pg_isready
++          --health-interval 10s
++          --health-timeout 5s
++          --health-retries 5
++    steps:
++      - uses: actions/checkout@v4
++      - name: Assert migration policy behaviour
++        env:
++          PGHOST: localhost
++          PGUSER: postgres
++          PGPASSWORD: postgres
++          GAGA_TEST_NO_SUDO: '1'
++        run: supabase/tests/local/run.sh

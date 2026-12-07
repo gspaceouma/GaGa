@@ -7,16 +7,20 @@ import app.gagachat.core.data.call.CallSignalingCoordinator
 import app.gagachat.core.data.repository.AuthRepository
 import app.gagachat.core.data.repository.CallRepository
 import app.gagachat.core.data.repository.ConversationRepository
+import app.gagachat.core.data.repository.FriendsRepository
 import app.gagachat.core.model.CallSession
 import app.gagachat.core.model.CallSignal
 import app.gagachat.core.model.CallSignalKind
 import app.gagachat.core.model.CallStatus
 import app.gagachat.core.model.CallType
+import app.gagachat.core.model.Friend
 import app.gagachat.core.ui.util.toUserMessage
 import app.gagachat.feature.calls.call.AudioDeviceInfo
 import app.gagachat.feature.calls.call.CallConnection
 import app.gagachat.feature.calls.call.CallDiagnostics
 import app.gagachat.feature.calls.call.CallEndedInfo
+import app.gagachat.feature.calls.call.AddParticipantBlock
+import app.gagachat.feature.calls.call.CallParticipantPolicy
 import app.gagachat.feature.calls.call.CallPeer
 import app.gagachat.feature.calls.call.CallPreferences
 import app.gagachat.feature.calls.call.CallSoundPlayer
@@ -141,6 +145,12 @@ data class CallUiState(
     val defaultSpeaker: String = CallPreferences.AUTOMATIC,
     /** Identity of the participant promoted to the full-width pinned tile. */
     val pinnedPeerId: String? = null,
+    /** True while an "add participant" invite is in flight. */
+    val isAddingParticipant: Boolean = false,
+    /** User-facing error from the last invite attempt; cleared on dismiss. */
+    val addParticipantError: String? = null,
+    /** Monotonic count of successful invites; the picker closes when it grows. */
+    val participantAddCount: Int = 0,
 ) {
     /** The remote participant the call surface should render, if any. */
     val primaryPeer: CallPeer? get() = peers.firstOrNull()
@@ -166,6 +176,7 @@ class CallViewModel @Inject constructor(
     private val callRepository: CallRepository,
     private val authRepository: AuthRepository,
     private val conversationRepository: ConversationRepository,
+    private val friendsRepository: FriendsRepository,
     private val liveKitCallManager: LiveKitCallManager,
     private val callSignalingCoordinator: CallSignalingCoordinator,
     private val callSoundPlayer: CallSoundPlayer,
@@ -174,6 +185,9 @@ class CallViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(CallUiState())
     val state: StateFlow<CallUiState> = _state.asStateFlow()
+
+    /** Friends the host can invite into the live call. */
+    val friends: StateFlow<List<Friend>> = friendsRepository.friends
 
     /** The server call id of the in-flight call, persisted when it finishes. */
     private var activeCallId: String? = null
@@ -201,6 +215,10 @@ class CallViewModel @Inject constructor(
         observeCallManager()
         observeSignaling()
         observeCallPreferences()
+        // The add-participant picker needs the friend list, which may not have
+        // been loaded yet in a cold start straight into a call. Best-effort:
+        // a failure just leaves the picker showing whatever is cached.
+        viewModelScope.launch { runCatching { friendsRepository.refresh() } }
     }
 
     // ---- Observation -------------------------------------------------------
@@ -867,6 +885,66 @@ class CallViewModel @Inject constructor(
 
     /** Host action: lock or unlock the room for new joiners. */
     fun setRoomLocked(locked: Boolean) = liveKitCallManager.setRoomLocked(locked)
+
+    /**
+     * Invites a friend into the live call. The server re-checks that this device
+     * is a participant, the call is still live and the invitee is in the same
+     * chat, so the client only has to surface the outcome.
+     */
+    fun addParticipant(userId: String) {
+        val callId = activeCallId ?: _state.value.callId
+        if (callId.isNullOrBlank()) {
+            _state.update { it.copy(addParticipantError = "This call is no longer active.") }
+            return
+        }
+        if (_state.value.isAddingParticipant) return
+        // Mirror of the server's rules. Chat membership and blocks are only
+        // knowable server-side, so those two are passed optimistically; the RPC
+        // remains the authority and reports them as failures.
+        val current = _state.value
+        val block = CallParticipantPolicy.check(
+            callLive = current.phase == CallPhase.CONNECTED,
+            callerIsParticipant = true,
+            inviteeInCall = current.peers.any { it.identity == userId },
+            inviteeInChat = true,
+            blocked = false,
+        )
+        if (block != null) {
+            val message = when (block) {
+                AddParticipantBlock.CALL_NOT_LIVE -> "This call is no longer active."
+                AddParticipantBlock.ALREADY_IN_CALL -> "That person is already in this call."
+                AddParticipantBlock.NOT_A_PARTICIPANT -> "You're not part of this call anymore."
+                AddParticipantBlock.NOT_IN_CHAT -> "That person isn't in this chat."
+                AddParticipantBlock.BLOCKED -> "You can't add this person to the call."
+            }
+            _state.update { it.copy(addParticipantError = message) }
+            return
+        }
+        _state.update { it.copy(isAddingParticipant = true, addParticipantError = null) }
+        viewModelScope.launch {
+            when (val result = callRepository.addParticipant(callId, userId)) {
+                is AppResult.Success ->
+                    _state.update {
+                        it.copy(
+                            isAddingParticipant = false,
+                            mediaNotice = "Participant added to the call.",
+                            participantAddCount = it.participantAddCount + 1,
+                        )
+                    }
+                is AppResult.Failure ->
+                    _state.update {
+                        it.copy(
+                            isAddingParticipant = false,
+                            addParticipantError = result.error.toUserMessage(),
+                        )
+                    }
+                AppResult.Loading -> Unit
+            }
+        }
+    }
+
+    /** Dismisses the add-participant error banner. */
+    fun clearAddParticipantError() = _state.update { it.copy(addParticipantError = null) }
 
     /** Sets one remote participant's playback volume on this device. */
     fun setRemoteAudioVolume(identity: String, volume: Float) =

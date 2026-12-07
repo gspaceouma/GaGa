@@ -401,7 +401,6 @@ fun MessageComposer(
     }
 }
 
-@Composable
 /**
  * Shown in place of the input when an announcements-only group is viewed by a
  * non-admin. Purely informational — the enforcement lives in the database.
@@ -436,6 +435,7 @@ private fun AnnouncementsOnlyBanner() {
     }
 }
 
+@Composable
 private fun ComposerPrimaryAction(onClick: () -> Unit, icon: ImageVector, label: String, enabled: Boolean = true) {
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(44.dp)) {
         Box(Modifier.size(38.dp).clip(CircleShape)

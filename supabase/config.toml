@@ -454,6 +454,9 @@ verify_jwt = true
 [functions.send-fcm-push]
 verify_jwt = false
 
+[functions.transcribe-voice]
+verify_jwt = true
+
 [functions.translate-message]
 verify_jwt = true
 
