@@ -88,14 +88,41 @@ hashes above, and the `artifacts.aab` block points at `bundle-2.9.6`. The six
 to the immutable 2.9.6 URLs; `check_download_targets.py` confirms HTTP 200 for
 each. `index.html` and `download.html` read `Version 2.9.6 (build 89)`.
 
+### Deployed
+
+Hosting was published on 2026-12-07 with `hosting/deploy_verified_release.py
+--publish` against the `oumaga-chat-app` site:
+
+```
+{"version": "sites/oumaga-chat-app/versions/ca0f853ecea3bdb9",
+ "previousVersion": "sites/oumaga-chat-app/versions/4bc212e339a084b6",
+ "appVersion": "2.9.6", "fileCount": 46, "published": true,
+ "release": "sites/oumaga-chat-app/releases/1796639092332000"}
+```
+
+The script re-verified everything before it published: the APK's SHA-256 and
+size against the manifest, its signer against
+`ci/direct-apk-signing-public.json`, its package and version through `aapt
+dump badging`, and the AAB through `jarsigner` and `keytool` against
+`ci/release-signing-public.json`.
+
+Live checks after the release:
+
+| Check | Result |
+| --- | --- |
+| `/app-updates/android.json` | 2.9.6 / 89, APK sha256 `2de60cea…98ea0`, AAB present |
+| `/download` | `Version 2.9.6 (build 89)`, `52.0 MB`, checksum `2de60cea…98ea0` |
+| `/` file-sharing limit | still `50 MB` in all three places |
+| six `/downloads/*` redirects | all HTTP 200 to the 2.9.6 release |
+
+The deploy script itself had to be fixed first: its rollback guard read only
+`https://gagachat.app`, which has no DNS, so it raised `URLError` before it
+could publish anything. It now reads every host in `LIVE_MANIFEST_URLS`,
+compares against the highest version seen, and refuses to publish if none
+answer.
+
 ## What is still not done
 
-- **Hosting has not been deployed.** `deploy_verified_release.py` needs a
-  Google-signed publisher identity token; this session has no such credential,
-  and there is no Firebase CLI or hosting workflow in the repository. The source
-  is correct and committed; the live site changes when an owner runs that
-  script. `https://oumaga-chat-app.web.app/app-updates/android.json` still
-  serves 2.9.5 / 88, so the updater will not offer 2.9.6 until then.
 - **`gagachat.app` publishes no DNS records.** A public resolver answers
   `NOERROR` with an empty answer section for both `A` and `AAAA`, so the
   canonical manifest URL the client used to hardcode was unreachable and every

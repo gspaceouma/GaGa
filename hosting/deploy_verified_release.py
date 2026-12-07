@@ -17,6 +17,14 @@ from release_policy import validate_manifest
 ROOT = Path(__file__).resolve().parents[1]
 API = 'https://firebasehosting.googleapis.com/v1beta1/'
 
+# Hosts that serve this Hosting tree, in the order the client tries them. The
+# custom domain is canonical but may be unresolvable; the Firebase default
+# domain is the same deployment. Kept in step with AppUpdateRepository.MANIFEST_URLS.
+LIVE_MANIFEST_URLS = (
+    'https://gagachat.app/app-updates/android.json',
+    'https://oumaga-chat-app.web.app/app-updates/android.json',
+)
+
 
 def hosting_site() -> str:
     """The Hosting site to publish to, read from the one place that records it.
@@ -87,9 +95,25 @@ def deploy(publish=False, receipt=None):
             play_pin = json.loads((ROOT / 'android-native/ci/release-signing-public.json').read_text())['sha256']
             certs = re.findall(r'SHA256:\s*([0-9A-Fa-f:]+)', certificate)
             assert len(certs) == 1 and certs[0].replace(':', '').lower() == play_pin
-    with urllib.request.urlopen('https://gagachat.app/app-updates/android.json', timeout=20) as response:
-        live_manifest = json.load(response)
-    assert manifest['latestVersionCode'] >= live_manifest['latestVersionCode'], 'Refusing public version rollback'
+    # Rollback guard. It used to read only https://gagachat.app, which currently
+    # publishes no A/AAAA record, so every deploy died with a URLError before it
+    # could publish anything. Read every host that serves this tree and compare
+    # against the highest version seen, so a stale copy on one host can never
+    # authorise a rollback on another. If no host answers, refuse: publishing
+    # blind would defeat the guard entirely.
+    live_codes = {}
+    for url in LIVE_MANIFEST_URLS:
+        try:
+            with urllib.request.urlopen(url, timeout=20) as response:
+                live_codes[url] = json.load(response)['latestVersionCode']
+        except Exception:
+            continue
+    assert live_codes, 'Refusing to publish: no live manifest reachable to check for rollback'
+    highest = max(live_codes.values())
+    assert manifest['latestVersionCode'] >= highest, (
+        f"Refusing public version rollback: publishing {manifest['latestVersionCode']} "
+        f"over live {highest} (seen at {max(live_codes, key=live_codes.get)})"
+    )
     credential = Path(os.environ['GOOGLE_APPLICATION_CREDENTIALS'])
     token = google_token(credential, scope='https://www.googleapis.com/auth/firebase.hosting')
     opener = urllib.request.build_opener(NoRedirect)
