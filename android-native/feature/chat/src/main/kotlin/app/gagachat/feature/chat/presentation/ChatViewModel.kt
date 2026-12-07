@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewModelScope
 import app.gagachat.core.common.Constants
 import app.gagachat.core.common.network.NetworkMonitor
+import app.gagachat.core.common.result.AppError
 import app.gagachat.core.common.result.AppResult
 import app.gagachat.core.common.util.MediaFileTypes
 import app.gagachat.core.data.repository.AlbumUploadItem
@@ -439,6 +440,13 @@ class ChatViewModel @Inject constructor(
      */
     private val _linkPreviews = MutableStateFlow<Map<String, LinkPreview>>(emptyMap())
     val linkPreviews: StateFlow<Map<String, LinkPreview>> = _linkPreviews.asStateFlow()
+
+    // ---- Voice transcription (speech-to-text for voice notes) ----
+    // A transcript is immutable and each request costs money, so results are
+    // cached by message id and the in-flight set doubles as the duplicate guard.
+    private val transcripts = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val transcribingMessageIds = MutableStateFlow<Set<String>>(emptySet())
+    private val transcriptErrors = MutableStateFlow<Map<String, String>>(emptyMap())
     private val requestedPreviews = mutableSetOf<String>()
 
     // ---- Settings Center consumers (Master Spec §8) ----
@@ -585,6 +593,9 @@ class ChatViewModel @Inject constructor(
         .combine(savedMessagesRepository.savedMessages) { ui, rows ->
             ui.copy(savedMessageIds = rows.map { it.messageId }.toSet())
         }
+        .combine(transcripts) { ui, byId -> ui.copy(transcripts = byId) }
+        .combine(transcribingMessageIds) { ui, ids -> ui.copy(transcribingMessageIds = ids) }
+        .combine(transcriptErrors) { ui, errors -> ui.copy(transcriptErrors = errors) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState(conversationId = conversationId))
 
     init {
@@ -646,41 +657,31 @@ class ChatViewModel @Inject constructor(
      * prevents duplicate billing.
      */
     fun transcribeVoiceMessage(messageId: String) {
-        if (!_state.value.canRequestTranscript(messageId)) return
-        _state.update {
-            it.copy(
-                transcribingMessageIds = it.transcribingMessageIds + messageId,
-                transcriptErrors = it.transcriptErrors - messageId,
-            )
-        }
+        if (messageId.isBlank()) return
+        if (transcripts.value.containsKey(messageId)) return
+        if (messageId in transcribingMessageIds.value) return
+
+        transcribingMessageIds.update { it + messageId }
+        transcriptErrors.update { it - messageId }
         viewModelScope.launch {
             try {
                 val result = transcribeApi.transcribe(messageId)
-                _state.update {
-                    it.copy(
-                        transcribingMessageIds = it.transcribingMessageIds - messageId,
-                        transcripts = it.transcripts + (messageId to result.transcript),
-                    )
-                }
+                transcripts.update { it + (messageId to result.transcript) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                val message = (error as? app.gagachat.core.common.result.AppError)
-                    ?.toUserMessage()
+                val message = (error as? AppError)?.toUserMessage()
                     ?: "Couldn't transcribe this voice message. Please try again."
-                _state.update {
-                    it.copy(
-                        transcribingMessageIds = it.transcribingMessageIds - messageId,
-                        transcriptErrors = it.transcriptErrors + (messageId to message),
-                    )
-                }
+                transcriptErrors.update { it + (messageId to message) }
+            } finally {
+                transcribingMessageIds.update { it - messageId }
             }
         }
     }
 
     /** Dismisses the inline transcription error so the button reads "Show transcript" again. */
     fun clearTranscriptError(messageId: String) {
-        _state.update { it.copy(transcriptErrors = it.transcriptErrors - messageId) }
+        transcriptErrors.update { it - messageId }
     }
 
     fun onDraftChange(value: String) {
