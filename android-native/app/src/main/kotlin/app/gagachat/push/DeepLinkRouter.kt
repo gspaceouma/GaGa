@@ -61,7 +61,7 @@ object DeepLinkRouter {
 
     /** True for the emailed auth callback App Link (`.../auth-callback`). */
     private fun isAuthCallback(uri: Uri): Boolean =
-        uri.scheme == "https" && uri.host == WEB_HOST && uri.pathSegments.firstOrNull() == AUTH_CALLBACK
+        uri.scheme == "https" && uri.host in WEB_HOSTS && uri.pathSegments.firstOrNull() == AUTH_CALLBACK
 
     /**
      * Parses the tokens Supabase appends to the redirect as a URL fragment
