@@ -48,6 +48,68 @@ def _release_client() -> dict:
     )
 
 
+class FirebaseStorageIsNotAProductionDependencyTest(unittest.TestCase):
+    """Firebase Storage must stay inert: GaGa media lives in Supabase Storage.
+
+    `storage.rules` previously named the retired `oumagachat` project and
+    described a participant check against a Firestore collection this
+    deployment does not mirror. That made the file read as an active media
+    backend. These assertions keep it honest: the rules must deny everything
+    and must not name the retired project, so enabling Blaze cannot quietly
+    turn Firebase Storage into a live, mis-governed bucket.
+    """
+
+    def setUp(self):
+        self.root = ROOT.parent
+        self.rules = (self.root / "storage.rules").read_text(encoding="utf-8")
+
+    def test_rules_do_not_target_the_retired_project(self):
+        # Comments may recount the history; the executable rules must not be
+        # scoped to a project that is no longer the deployment target.
+        code = "\n".join(line.split("//", 1)[0] for line in self.rules.splitlines())
+        self.assertNotIn(
+            "oumagachat",
+            code,
+            "storage.rules still targets the retired `oumagachat` project; "
+            "the live project is `oumaga-chat-app`",
+        )
+        self.assertIn(
+            "oumaga-chat-app",
+            self.rules,
+            "storage.rules must name the live project so the Spark/Blaze status "
+            "is checkable against backend-public.json",
+        )
+
+    def test_rules_deny_every_path(self):
+        code = "\n".join(line.split("//", 1)[0] for line in self.rules.splitlines())
+        allows = [line.strip() for line in code.splitlines() if "allow " in line]
+        self.assertTrue(allows, "storage.rules declares no rules at all")
+        for allow in allows:
+            self.assertRegex(
+                allow,
+                r"allow read, write: if false;$",
+                "storage.rules must fail closed while Firebase Storage is not a "
+                f"production dependency, found: {allow!r}",
+            )
+
+    def test_firebase_config_still_resolves_the_rules_file(self):
+        config = json.loads((self.root / "firebase.json").read_text())
+        self.assertEqual(config.get("storage", {}).get("rules"), "storage.rules")
+
+    def test_no_android_source_uses_firebase_storage(self):
+        offenders = []
+        for source in (ROOT / "app").rglob("*.kt"):
+            text = source.read_text(encoding="utf-8", errors="replace")
+            if "com.google.firebase.storage" in text or "FirebaseStorage" in text:
+                offenders.append(str(source.relative_to(self.root)))
+        self.assertEqual(
+            offenders,
+            [],
+            "Android code started using Firebase Storage while storage.rules is "
+            "inert; GaGa media is served by Supabase Storage",
+        )
+
+
 class FirebaseClientConfigTest(unittest.TestCase):
     def test_android_oauth_certificate_matches_public_manifest(self):
         config = _public()
