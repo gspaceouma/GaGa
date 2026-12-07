@@ -608,6 +608,7 @@ private fun CallQuickActions(
     onDiagnostics: () -> Unit,
     onOpenChat: (() -> Unit)?,
     onAudioOnly: (() -> Unit)?,
+    onAddParticipant: (() -> Unit)?,
     onMinimise: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -626,6 +627,11 @@ private fun CallQuickActions(
         // the chat keeps the call running in the background.
         if (onOpenChat != null) {
             QuickActionButton(icon = Icons.Outlined.Chat, label = "Chat", onClick = onOpenChat)
+        }
+        // Growing a live call: only offered when the call can actually accept
+        // someone, so the button never leads to a guaranteed failure.
+        if (onAddParticipant != null) {
+            QuickActionButton(icon = Icons.Filled.PersonAdd, label = "Add", onClick = onAddParticipant)
         }
         QuickActionButton(icon = Icons.Outlined.Info, label = "Stats", onClick = onDiagnostics)
         QuickActionButton(icon = Icons.Outlined.PictureInPictureAlt, label = "Minimise", onClick = onMinimise)
