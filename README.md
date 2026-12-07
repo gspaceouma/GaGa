@@ -55,13 +55,18 @@ architecture, module map and engineering notes, and
 ## Website
 
 `hosting/public/` is a static site deployed to **Firebase Hosting** (site
-`oumagachat`, custom domain `gagachat.app`). It hosts the landing page, the
+`oumaga-chat-app`, custom domain `gagachat.app`). It hosts the landing page, the
 `/download` page, the App Links file (`/.well-known/assetlinks.json`) and the
 `/downloads/gaga-latest.apk` redirect. Deploy with:
 
 ```bash
-firebase deploy --only hosting --project oumagachat
+firebase deploy --only hosting --project oumaga-chat-app
 ```
+
+The custom domain currently publishes no DNS record, so the same deployment is
+also reachable at `https://oumaga-chat-app.web.app`. Release deploys go through
+`hosting/deploy_verified_release.py`, which verifies the artifacts and the
+signing certificate before publishing.
 
 The download redirects in `firebase.json` point at the current GitHub Release;
 bump them together with the app version on every release.
