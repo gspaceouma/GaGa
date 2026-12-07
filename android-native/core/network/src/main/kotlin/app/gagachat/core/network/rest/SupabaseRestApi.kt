@@ -749,7 +749,7 @@ class SupabaseRestApi @Inject constructor(
             )
         }.body<JsonObject>()
         val error = result["error"]?.jsonPrimitive?.contentOrNull
-        check(error == null) { "Unable to add participant: $error" }
+        if (error != null) throw CallParticipantException.fromWire(error)
         return (result["participant_ids"] as? JsonArray)
             ?.mapNotNull { it.jsonPrimitive.contentOrNull }
             ?: emptyList()

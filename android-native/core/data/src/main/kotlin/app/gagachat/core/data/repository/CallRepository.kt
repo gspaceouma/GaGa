@@ -16,6 +16,7 @@ import app.gagachat.core.model.CallType
 import app.gagachat.core.model.User
 import app.gagachat.core.network.dto.CallHistoryRow
 import app.gagachat.core.network.error.ErrorMapper
+import app.gagachat.core.network.rest.CallParticipantException
 import app.gagachat.core.network.rest.SupabaseRestApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,14 @@ interface CallRepository {
     ): AppResult<CallSession>
 
     suspend fun markConnected(callId: String)
+
+    /**
+     * Invites [userId] into an in-progress call by appending them to the
+     * server-side participant list. Returns the authoritative participant
+     * list as stored by the server.
+     */
+    suspend fun addParticipant(callId: String, userId: String): AppResult<List<String>>
+
     suspend fun endCall(callId: String, status: CallStatus, durationMs: Long?)
     suspend fun syncHistory()
 
@@ -144,6 +153,28 @@ class DefaultCallRepository @Inject constructor(
                 AppResult.Success(restApi.addCallParticipant(callId, userId))
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (rejected: CallParticipantException) {
+                // A policy rejection is not a transport failure: give the user
+                // the sentence that matches the server's reason.
+                AppResult.Failure(
+                    when (rejected.code) {
+                        CallParticipantException.Code.CALL_NOT_LIVE ->
+                            AppError.Validation("This call has already ended.")
+                        CallParticipantException.Code.NOT_A_PARTICIPANT ->
+                            AppError.Forbidden("You're not part of this call anymore.")
+                        CallParticipantException.Code.ALREADY_PARTICIPANT ->
+                            AppError.Validation("That person is already in this call.")
+                        CallParticipantException.Code.NOT_CHAT_MEMBER ->
+                            AppError.Forbidden("That person isn't in this chat.")
+                        CallParticipantException.Code.BLOCKED ->
+                            AppError.Forbidden("You can't add this person to the call.")
+                        CallParticipantException.Code.SESSION_INACTIVE ->
+                            AppError.Unauthorized("Please sign in again.")
+                        CallParticipantException.Code.OTHER ->
+                            AppError.Unknown("Couldn't add that person to the call.")
+                    },
+                    rejected,
+                )
             } catch (t: Throwable) {
                 AppResult.Failure(ErrorMapper.map(t))
             }
