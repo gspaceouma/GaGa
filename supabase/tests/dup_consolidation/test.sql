@@ -1,3 +1,12 @@
+-- Functional + security test for
+-- 20261206000100_consolidate_duplicate_state.sql
+--
+-- Runs against ./harness.sql, which reconstructs only the objects the migration
+-- touches. Fixtures are written BEFORE the migration is applied (that is the
+-- whole point: the migration must lift legacy rows), so this file is driven by
+-- ./run.sh rather than by supabase/tests/run.sh. Any failed assertion raises and
+-- aborts because run.sh sets ON_ERROR_STOP=1.
+
 \set ON_ERROR_STOP on
 
 -- ============================ FIXTURES ============================
@@ -15,7 +24,7 @@ insert into public.per_chat_preferences(chat_id, user_id, prefs) values
    '{"pinned":true,"muted":true,"archived":false,"customTheme":"midnight"}'::jsonb);
 
 -- ============================ MIGRATION ============================
-\i supabase/migrations/20261206000100_consolidate_duplicate_state.sql
+\i :migration
 
 -- ============================ ASSERTIONS ============================
 \echo '--- T1: legacy table preserved with its extra key'

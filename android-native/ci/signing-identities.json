@@ -88,6 +88,15 @@
       "not_after": "2056-11-22T23:32:37Z",
       "artifact": "GaGa-2.8.26-v81-signed.apk",
       "reason": "RSA-4096 throwaway certificate generated 2026-11-30 for the supplied 2.8.26 / versionCode 81 APK. It carries the production-looking Dhaka distinguished name but is not the production key: its SHA-1 is not a Firebase Android OAuth client, so Google Sign-In returns DEVELOPER_ERROR, and it cannot upgrade-install over 2.8.20 (INSTALL_FAILED_UPDATE_INCOMPATIBLE). Play would reject it. Recorded here so the 2.8.26 direct-download APK can never be mistaken for the canonical release identity."
+    },
+    {
+      "sha256": "fc123b9549f0c0310ce79c00d11cd5f40a4c4fc36ea7924ff72f33d365140442",
+      "sha1": "f0185376a78e9a05a4e1f2c986a032f3158fd05c",
+      "distinguished_name": "CN=GaGa Chat, OU=Mobile, O=GaGa, L=Dakar, C=SN",
+      "not_before": "2026-12-07T15:58:19Z",
+      "not_after": "2054-04-24T15:58:19Z",
+      "artifact": "GaGa-2.9.6-release-signed.apk",
+      "reason": "Throwaway sandbox keystore generated 2026-12-07 to prove the Phase 1 media build compiles, signs and installs end to end in a constrained build box. It is NOT the production key: its SHA-1 is not a Firebase Android OAuth client, so Google Sign-In returns DEVELOPER_ERROR, and it cannot upgrade-install over a production 2.9.6 install. The artifact was never published as a release asset. Recorded here so a local verification build can never be mistaken for the canonical release identity."
     }
   ],
   "notes": "A previous pin of a51b9841... never signed any shipped artifact and has been removed as a phantom identity. Do not add a channel here without byte-verifying a real published artifact."

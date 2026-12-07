@@ -2,9 +2,21 @@
 -- Not a full schema clone: only what is needed to execute and assert the
 -- migration's behaviour.
 
-create role anon nologin;
-create role authenticated nologin;
-create role service_role nologin;
+-- Roles are cluster-wide, so creating them must be idempotent: the harness is
+-- routinely re-run against the same scratch cluster.
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then
+    create role anon nologin;
+  end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then
+    create role authenticated nologin;
+  end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then
+    create role service_role nologin;
+  end if;
+end
+$$;
 
 create schema if not exists auth;
 create schema if not exists gaga_private;
