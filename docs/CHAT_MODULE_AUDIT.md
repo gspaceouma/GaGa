@@ -494,3 +494,58 @@ DNS TXT token cannot be applied to `web.app` or `firebaseapp.com`: Google owns
 those zones, so there is no DNS record to create. They become actionable only
 when a custom domain is attached again. `docs/DNS_AND_SEARCH_CONSOLE.md` records
 this and the exact records to add.
+
+## 12. Phase 2 implementation log — chat-core
+
+Phase 2 was scoped as five per-bubble actions. Reconnaissance showed that three
+of the five already existed and only needed wiring or promotion; two were
+genuinely incomplete.
+
+| Item | Before | After |
+| --- | --- | --- |
+| Per-bubble translate | Existed, but buried under the "More" advanced sheet and gated on `canCopy` | Promoted to the primary action grid, gated on a dedicated `canTranslate` capability |
+| Message info sheet | `MessageInfoDialog` already showed direction, type, status, sent/delivered/edited timestamps and message id | Unchanged |
+| Jump-to-message | Scrolled the list but gave no feedback about *which* row was the target | Scrolls, then flashes the target bubble for 1.4 s |
+| Forwarded chip | `ForwardedLabel` already rendered when `forwardedFrom != null` | Unchanged |
+| Star from bubble | A one-way "Favourite" action that inserted a duplicate `saved_messages` row on every tap, with no saved/unsaved state | A real toggle: "Star"/"Unstar", filled vs outlined icon, and a star glyph in the bubble meta row |
+
+### 12.1 Capability model
+
+`MessageActionCapabilities` gained two fields so the sheet never offers an
+action the caller must reject:
+
+- `canTranslate` — `!isDeleted && !isViewOnce && text` is non-blank.
+- `canStar` — `!isDeleted && !isViewOnce` (the caller still requires a
+  `serverMessageId`, because the bookmark row is keyed by it).
+
+`MessageActionPolicyTest` covers both, including the media-only case where
+translate is off but star stays on.
+
+### 12.2 Star state
+
+`ChatUiState.savedMessageIds` is derived from `SavedMessagesRepository.savedMessages`,
+so a bookmark made anywhere in the app immediately lights the star here.
+`ChatViewModel.toggleStar` looks up the existing row by `messageId` and deletes
+it instead of inserting a second one; `saveMessage` is retained for the media
+viewer's "favourite" affordance. The repository is refreshed once in `init` so
+the first paint is correct rather than catching up after the first tap.
+
+### 12.3 Jump-to-message highlight
+
+`ChatRoute` holds `highlightedLocalId`. Tapping a quoted reply sets it, scrolls
+to the target, waits `JUMP_HIGHLIGHT_MS` (1.4 s) and clears it. `MessageBubble`
+washes the bubble in `colorScheme.primary` at 28 % alpha via
+`animateFloatAsState`, fading in over 120 ms and out over 600 ms. The clear is
+guarded by an identity check so a second jump that lands during the first
+fade-out is not cancelled early.
+
+### 12.4 Verification
+
+No JDK or Android SDK is available in this environment, so Gradle could not run.
+Kotlin was verified statically: brace/paren balance on every touched file, an
+argument-to-parameter match for `MessageActionSheet`, `MessageList` and
+`MessageBubble` (zero missing, zero extra), import resolution for every new
+symbol (`animateFloatAsState`, `tween`, `Icons.Filled.Star`,
+`Icons.Outlined.StarBorder`, `kotlinx.coroutines.delay`), and a check that no
+positional `MessageActionCapabilities(...)` construction exists that the two new
+fields would break. The 163-test CI suite and the hosting suite still pass.

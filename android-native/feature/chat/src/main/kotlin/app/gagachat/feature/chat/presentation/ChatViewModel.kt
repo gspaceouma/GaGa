@@ -132,6 +132,11 @@ data class ChatUiState(
     val searchResults: List<Message> = emptyList(),
     /** Server-authoritative conversation-level pins cached locally. */
     val pinnedMessages: List<PinnedMessage> = emptyList(),
+    /**
+     * Server message ids the signed-in user has bookmarked. Drives the filled
+     * vs outlined star on each bubble and the "Star"/"Unstar" menu label.
+     */
+    val savedMessageIds: Set<String> = emptySet(),
 ) {
     val isEditing: Boolean get() = editingMessage != null
 
@@ -278,6 +283,42 @@ class ChatViewModel @Inject constructor(
             id = java.util.UUID.randomUUID().toString(), userId = authRepository.sessionFlow.value?.userId.orEmpty(),
             messageId = serverId, chatId = message.conversationId, senderId = message.senderId,
             content = message.text, type = message.type.name.lowercase(), mediaUrl = message.mediaUrl,
+        )
+        when (savedMessagesRepository.save(saved)) {
+            is AppResult.Success -> showNotice("Saved privately. Open Me → Saved Messages.")
+            else -> showNotice("Could not save this message. Check your connection and try again.")
+        }
+    }
+
+    /**
+     * Star/unstar from a bubble. This is a toggle: tapping it on an already
+     * saved message removes the bookmark instead of inserting a duplicate row,
+     * which is what [saveMessage] alone would do.
+     */
+    fun toggleStar(message: Message) = viewModelScope.launch {
+        val serverId = message.serverMessageId
+        if (serverId.isNullOrBlank()) {
+            showNotice("Wait for this message to sync before saving it.")
+            return@launch
+        }
+        val existing = savedMessagesRepository.savedMessages.value
+            .firstOrNull { it.messageId == serverId }
+        if (existing != null) {
+            when (savedMessagesRepository.delete(existing.id)) {
+                is AppResult.Success -> showNotice("Removed from Saved Messages.")
+                else -> showNotice("Could not remove this bookmark. Check your connection and try again.")
+            }
+            return@launch
+        }
+        val saved = app.gagachat.core.model.SavedMessage(
+            id = java.util.UUID.randomUUID().toString(),
+            userId = authRepository.sessionFlow.value?.userId.orEmpty(),
+            messageId = serverId,
+            chatId = message.conversationId,
+            senderId = message.senderId,
+            content = message.text,
+            type = message.type.name.lowercase(),
+            mediaUrl = message.mediaUrl,
         )
         when (savedMessagesRepository.save(saved)) {
             is AppResult.Success -> showNotice("Saved privately. Open Me → Saved Messages.")
@@ -484,10 +525,16 @@ class ChatViewModel @Inject constructor(
         )
     }.combine(draft) { ui, text -> ui.copy(draft = text) }
         .combine(messageRepository.observePinnedMessages(conversationId)) { ui, pins -> ui.copy(pinnedMessages = pins) }
+        .combine(savedMessagesRepository.savedMessages) { ui, rows ->
+            ui.copy(savedMessageIds = rows.map { it.messageId }.toSet())
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState(conversationId = conversationId))
 
     init {
         viewModelScope.launch { messageRepository.refreshPinnedMessages(conversationId) }
+        // Load the bookmark list once so the star on each bubble renders in the
+        // right state on first paint instead of after the first tap.
+        viewModelScope.launch { savedMessagesRepository.refresh() }
         viewModelScope.launch {
             messageRepository.syncNewMessages(conversationId)
             // A message that reached this device is "delivered" the moment the
