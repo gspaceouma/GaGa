@@ -69,7 +69,7 @@ begin
   select coalesce(nullif(p.display_name, ''), nullif(p.username, ''), 'Someone')
     into v_sender_name
     from public.profiles p
-   where p.id::text = new.sender_id;
+   where p.id::text = new.sender_id::text;
 
   -- The column is `name` on the chats table (the client DTO maps it to `title`).
   select coalesce(nullif(c.name, ''), 'this chat')
@@ -87,7 +87,7 @@ begin
 
     -- Skip malformed entries, self-mentions and anyone outside the chat.
     continue when v_user_id is null or v_user_id = '';
-    continue when v_user_id = new.sender_id;
+    continue when v_user_id = new.sender_id::text;
     continue when not exists (
       select 1 from public.chats c
        where c.id = new.chat_id

@@ -20,6 +20,7 @@ data class Conversation(
     @SerialName("is_pinned") val isPinned: Boolean = false,
     @SerialName("is_muted") val isMuted: Boolean = false,
     @SerialName("is_archived") val isArchived: Boolean = false,
+    @SerialName("announcements_only") val announcementsOnly: Boolean = false,
     val members: List<ConversationMember> = emptyList(),
 ) {
     /** For direct chats the display title is the other participant's name. */

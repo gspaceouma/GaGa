@@ -68,6 +68,7 @@ fun ConversationRow.toDomain(members: List<ConversationMember> = emptyList()): C
         isPinned = isPinned ?: false,
         isMuted = isMuted ?: false,
         isArchived = isArchived ?: false,
+        announcementsOnly = announcementsOnly ?: false,
         members = members,
     )
 

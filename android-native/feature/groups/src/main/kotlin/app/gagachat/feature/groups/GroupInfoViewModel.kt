@@ -212,6 +212,35 @@ class GroupInfoViewModel @Inject constructor(
     }
 
     /**
+     * Announcements-only mode. The switch is admin-gated in the UI, but the
+     * server authorizes independently, so a stale screen cannot grant a member
+     * the ability to change it.
+     */
+    fun setAnnouncements(enabled: Boolean) {
+        if (!beginAction(_state.value.dataOrNull()?.accessFor(currentUserId)?.canManageMembers == true)) return
+        viewModelScope.launch {
+            when (val result = groupRepository.setAnnouncements(groupId, enabled)) {
+                is AppResult.Success -> {
+                    _action.update {
+                        it.copy(
+                            isBusy = false,
+                            noticeMessage = if (result.data) {
+                                "Only admins can post in this group now"
+                            } else {
+                                "Everyone can post in this group again"
+                            },
+                        )
+                    }
+                    refresh()
+                }
+                is AppResult.Failure ->
+                    _action.update { it.copy(isBusy = false, errorMessage = result.error.toUserMessage()) }
+                AppResult.Loading -> Unit
+            }
+        }
+    }
+
+    /**
      * Uploads a picked image to the public `avatars` bucket under the caller's own
      * folder (so it satisfies the storage RLS policy) and returns the public URL.
      */

@@ -34,6 +34,15 @@ fun GagaConversationSettings(
     disappearingSeconds: Int? = null,
     disappearingEnabled: Boolean = false,
     onDisappearingChange: ((Int?) -> Unit)? = null,
+    /**
+     * Announcements-only mode for a group. Hidden when the callback is null
+     * (direct chats never show it); [announcementsEnabled] is separate from
+     * [enabled] because only owners and admins may change it while every member
+     * may still pin or mute.
+     */
+    announcementsOnly: Boolean = false,
+    announcementsEnabled: Boolean = false,
+    onAnnouncementsChange: ((Boolean) -> Unit)? = null,
 ) {
     Column {
         ListItem(
@@ -57,6 +66,26 @@ fun GagaConversationSettings(
                 seconds = disappearingSeconds,
                 enabled = disappearingEnabled,
                 onChange = onDisappearingChange,
+            )
+        }
+        if (onAnnouncementsChange != null) {
+            ListItem(
+                headlineContent = { Text("Announcements only") },
+                supportingContent = {
+                    Text(
+                        if (announcementsOnly) "Only owners and admins can post"
+                        else "Everyone in this group can post",
+                    )
+                },
+                trailingContent = {
+                    Switch(
+                        checked = announcementsOnly,
+                        onCheckedChange = onAnnouncementsChange,
+                        enabled = announcementsEnabled,
+                        modifier = Modifier.semantics { contentDescription = "Announcements only" },
+                    )
+                },
+                modifier = Modifier.testTag("group-announcements-row"),
             )
         }
     }

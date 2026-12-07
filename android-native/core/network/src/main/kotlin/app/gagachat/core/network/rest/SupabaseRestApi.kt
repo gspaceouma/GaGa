@@ -47,6 +47,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -1072,6 +1073,26 @@ class SupabaseRestApi @Inject constructor(
             parameter("id", "eq.$id")
             parameter("limit", 1)
         }.body<List<GroupRow>>().firstOrNull()
+
+    /**
+     * Announcements-only mode for a group. Members can read it (the composer
+     * needs it to decide whether to disable itself); only owners and admins can
+     * write it, which the RPC enforces independently of the UI.
+     */
+    suspend fun getGroupAnnouncements(groupId: String): Boolean =
+        client.post("${config.restUrl}/rpc/gaga_group_announcements") {
+            auth(); contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("p_group_id", groupId) })
+        }.body<JsonElement>().jsonPrimitive.booleanOrNull ?: false
+
+    suspend fun setGroupAnnouncements(groupId: String, enabled: Boolean): Boolean =
+        client.post("${config.restUrl}/rpc/gaga_group_set_announcements") {
+            auth(); contentType(ContentType.Application.Json)
+            setBody(buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_enabled", enabled)
+            })
+        }.body<JsonElement>().jsonPrimitive.booleanOrNull ?: false
 
     suspend fun createGroupAtomic(
         id: String,

@@ -147,8 +147,18 @@ data class ChatUiState(
      * empty one.
      */
     val mentionCandidates: List<Mention> = emptyList(),
+    /** True when this group restricts posting to owners/admins. */
+    val announcementsOnly: Boolean = false,
 ) {
     val isEditing: Boolean get() = editingMessage != null
+
+    /**
+     * Whether the signed-in user may send here. Always true outside an
+     * announcements-only group; inside one, only owners/admins qualify.
+     */
+    val canPost: Boolean
+        get() = !announcementsOnly ||
+            members.firstOrNull { it.userId == currentUserId }?.isAdmin == true
 
     /** True when at least one outgoing message is still queued for delivery. */
     val hasQueued: Boolean get() = messages.any { it.status == MessageStatus.PENDING }
@@ -542,6 +552,7 @@ class ChatViewModel @Inject constructor(
             chatBackground = chatBackgroundSelection.background,
             hasCustomChatBackground = chatBackgroundSelection.isConversationOverride,
             isMuted = conversation?.isMuted ?: false,
+            announcementsOnly = conversation?.announcementsOnly ?: false,
         )
     }.combine(draft) { ui, text -> ui.copy(draft = text) }
         .combine(messageRepository.observePinnedMessages(conversationId)) { ui, pins -> ui.copy(pinnedMessages = pins) }

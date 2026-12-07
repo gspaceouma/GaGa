@@ -69,6 +69,7 @@ data class ConversationRow(
     @SerialName("pinned") val isPinned: Boolean? = null,
     @SerialName("archived") val isArchived: Boolean? = null,
     @SerialName("invite_code") val inviteCode: String? = null,
+    @SerialName("announcements_only") val announcementsOnly: Boolean? = null,
     @SerialName("updated_at") @Serializable(with = EpochMillisSerializer::class) val updatedAt: Long? = null,
     @SerialName("created_at") @Serializable(with = EpochMillisSerializer::class) val createdAt: Long? = null,
 )

@@ -49,6 +49,13 @@ interface GroupRepository {
     suspend fun removeMember(groupId: String, userId: String): AppResult<Unit>
     suspend fun leaveGroup(groupId: String): AppResult<Unit>
     suspend fun deleteGroup(groupId: String): AppResult<Unit>
+
+    /**
+     * Turns announcements-only mode on or off. Only owners and admins are
+     * authorized; the server rejects anyone else regardless of what the UI
+     * offered. Returns the effective value so the caller can reconcile.
+     */
+    suspend fun setAnnouncements(groupId: String, enabled: Boolean): AppResult<Boolean>
 }
 
 @Singleton
@@ -141,6 +148,18 @@ class DefaultGroupRepository @Inject constructor(
         }
     }
 
+    override suspend fun setAnnouncements(groupId: String, enabled: Boolean): AppResult<Boolean> =
+        withContext(dispatchers.io) {
+            try {
+                val effective = restApi.setGroupAnnouncements(groupId, enabled)
+                refresh()
+                AppResult.Success(effective)
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                AppResult.Failure(ErrorMapper.map(t))
+            }
+        }
+
     override suspend fun addMembers(groupId: String, userIds: List<String>): AppResult<Unit> =
         withContext(dispatchers.io) {
             try {
@@ -211,6 +230,7 @@ private fun GroupRow.toDomain(members: List<GroupMember>): Group = Group(
     createdAt = createdAt ?: 0L,
     updatedAt = updatedAt ?: 0L,
     circleType = CircleType.fromWire(circleType),
+    announcementsOnly = announcementsOnly ?: false,
     members = members,
 )
 

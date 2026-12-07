@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Description
@@ -154,6 +155,13 @@ fun MessageComposer(
      * user. An empty list simply means the picker never opens.
      */
     mentionCandidates: List<Mention> = emptyList(),
+    /**
+     * False when this is an announcements-only group and the viewer is not an
+     * owner/admin. The server rejects such sends anyway (trigger
+     * `enforce_announcements_only`); hiding the composer turns a guaranteed
+     * failure into a clear explanation.
+     */
+    canPost: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     var showAttachSheet by remember { mutableStateOf(false) }
@@ -185,6 +193,9 @@ fun MessageComposer(
             androidx.compose.material3.HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
             )
+            if (!canPost) {
+                AnnouncementsOnlyBanner()
+            } else {
             if (editingMessage != null && !isRecording) {
                 EditBanner(message = editingMessage, onCancel = onCancelEdit)
             } else if (replyTo != null && !isRecording) {
@@ -358,6 +369,7 @@ fun MessageComposer(
                     }
                 }
             }
+            }
         }
     }
 
@@ -390,6 +402,40 @@ fun MessageComposer(
 }
 
 @Composable
+/**
+ * Shown in place of the input when an announcements-only group is viewed by a
+ * non-admin. Purely informational — the enforcement lives in the database.
+ */
+@Composable
+private fun AnnouncementsOnlyBanner() {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space12)
+            .testTag("chat-announcements-only-banner"),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space12),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Outlined.Campaign,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(GagaDimens.space12))
+            Text(
+                "Only admins can post in this group",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 private fun ComposerPrimaryAction(onClick: () -> Unit, icon: ImageVector, label: String, enabled: Boolean = true) {
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(44.dp)) {
         Box(Modifier.size(38.dp).clip(CircleShape)
