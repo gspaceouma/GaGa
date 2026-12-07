@@ -83,7 +83,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Deep links (PDF §8): gagachat://chat/<id>, https://gagachat.app/chat/<id> -->
+            <!-- Deep links (PDF §8): gagachat://chat/<id>, https://<web-host>/chat/<id> -->
             <!-- Custom-scheme links are NOT web App Links: android:autoVerify only
                  applies to http/https. Keeping it here raised lint error
                  AppLinkUrlError. The https filter below keeps autoVerify. -->
@@ -96,11 +96,18 @@
                 <data android:host="call" />
                 <data android:host="profile" />
             </intent-filter>
+            <!-- Firebase Hosting default domain is canonical while the
+                 gagachat.app custom domain is suspended. Both hosts are listed in
+                 one filter so a single verification covers either origin; each
+                 host must serve /.well-known/assetlinks.json with the production
+                 certificate. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="oumaga-chat-app.web.app" />
                 <data android:scheme="https" android:host="gagachat.app" />
+                <data android:scheme="https" android:host="www.gagachat.app" />
             </intent-filter>
         </activity>
 

@@ -1458,8 +1458,8 @@ fun DeleteAccountSettingsScreen(
 }
 
 /** Hosted legal pages for GaGa Chat (same host used by the app's deep links). */
-private const val TERMS_URL = "https://gagachat.app/terms"
-private const val PRIVACY_URL = "https://gagachat.app/privacy"
+private const val TERMS_URL = "https://oumaga-chat-app.web.app/terms"
+private const val PRIVACY_URL = "https://oumaga-chat-app.web.app/privacy"
 
 // Single brand green for non-destructive leading icons (spec §1).
 private val AboutGreen = GagaGreen

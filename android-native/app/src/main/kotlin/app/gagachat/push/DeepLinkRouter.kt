@@ -31,7 +31,20 @@ import app.gagachat.feature.calls.navigation.CallRoutes
 object DeepLinkRouter {
 
     private const val SCHEME = "gagachat"
-    private const val WEB_HOST = "gagachat.app"
+
+    /**
+     * Hosts that carry GaGa web links.
+     *
+     * `oumaga-chat-app.web.app` is canonical while the `gagachat.app` custom
+     * domain is suspended; the legacy hosts are still accepted so links shared
+     * (or emailed) before the switch keep resolving. Both are first-party and
+     * both must appear in the manifest's `autoVerify` App Link filters.
+     */
+    private val WEB_HOSTS = setOf(
+        "oumaga-chat-app.web.app",
+        "gagachat.app",
+        "www.gagachat.app",
+    )
     private const val AUTH_CALLBACK = "auth-callback"
 
     /** Parses an [Intent] and stores any resulting route as pending. */
@@ -131,7 +144,7 @@ object DeepLinkRouter {
                 "profile" -> segments.firstOrNull()?.let { "profile?userId=$it" } ?: "profile"
                 else -> null
             }
-            uri.scheme == "https" && uri.host == WEB_HOST -> {
+            uri.scheme == "https" && uri.host in WEB_HOSTS -> {
                 when (segments.firstOrNull()) {
                     "chat" -> segments.getOrNull(1)?.let { "chat/$it" }
                     "call" -> incomingCallRoute(uri, segments.getOrNull(1))

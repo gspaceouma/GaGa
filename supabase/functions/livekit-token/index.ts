@@ -49,6 +49,8 @@ const ROOM_PREFIX = 'call_';
 const LIVE_STATUSES = new Set(['calling', 'ringing', 'connected', 'connecting', 'accepted', 'reconnecting']);
 
 const allowedOrigins = new Set([
+  'https://oumaga-chat-app.web.app',
+  'https://oumaga-chat-app.firebaseapp.com',
   'https://gagachat.app',
   'https://oumagachat.web.app',
   'https://oumagachat.firebaseapp.com',
