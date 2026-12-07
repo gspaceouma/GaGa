@@ -122,3 +122,32 @@ test("does not revoke devices on unrelated FCM transport failure", async () => {
 test("FCM error extraction handles UNREGISTERED detail", () => {
   assert.equal(errorCode({ error: { status: "NOT_FOUND", details: [{ errorCode: "UNREGISTERED" }] } }), "UNREGISTERED");
 });
+
+test("a mention is flagged so Android files it under Mentions", () => {
+  const plain = buildMessage({
+    type: "message", user_id: recipient, chat_id: "chat-1",
+    sender_name: "Ada", message_preview: "hello",
+  }, "device-token");
+  assert.equal(plain.data.mention, undefined);
+  assert.equal(plain.data.is_mention, undefined);
+
+  for (const is_mention of [true, "true"]) {
+    const mentioned = buildMessage({
+      type: "message", user_id: recipient, chat_id: "chat-1",
+      sender_name: "Ada", message_preview: "@Bob hello", is_mention,
+    }, "device-token");
+    // NotificationCategory.MENTIONS matches `mention == "true"`, so this exact
+    // key/value pair is the contract between the sender and the inbox filter.
+    assert.equal(mentioned.data.mention, "true");
+    assert.equal(mentioned.data.is_mention, "true");
+    // The push stays a normal message: it must not hijack the chat deep link.
+    assert.equal(mentioned.data.type, "message");
+    assert.equal(mentioned.data.chat_id, "chat-1");
+  }
+
+  // A non-boolean truthy value must not silently mark everything as a mention.
+  const bogus = buildMessage({
+    type: "message", user_id: recipient, chat_id: "chat-1", is_mention: "false",
+  }, "device-token");
+  assert.equal(bogus.data.mention, undefined);
+});

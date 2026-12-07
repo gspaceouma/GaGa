@@ -7,11 +7,16 @@
 - The uploaded Firebase Console export is preserved as `ci/google-services-reference.json` for reference only. It has the production package and OAuth registrations, but not the debug package.
 - Builds must continue to generate `app/google-services.json` with `python3 ci/prepare.py` from `ci/backend-public.json`; that generated file includes both production and debug package entries. The reference export is not the build input.
 - Google Sign-In remains deliberately disabled in the app until the Supabase provider and account-linking flow are verified. The presence of OAuth clients in the reference export does not enable sign-in.
+- The Firebase console now holds three Android OAuth clients and one web client. They are recorded in `ci/backend-public.json` under `firebase.provisioned_oauth_client_id` and `firebase.provisioned_android_oauth_clients`, **not** under `oauth_client_id` / `android_oauth_clients`. Supabase Auth reports `google: false` on `/auth/v1/settings`, so a sign-in button would fail; the split keeps the build config free of OAuth clients while preserving the registrations so enabling sign-in is a two-field move rather than a console round-trip.
+- The three registered certificates are the debug keystore (`10de8396…`), the active production upload key (`306feb31…`) and the Play App Signing deployment key (`b5fd2c33…`). `ci/test_firebase_public_client_config.py::ProvisionedOAuthRegistrationTest` fails if any verified or pending signing channel lacks a client, so a future key rotation cannot silently strand a channel with `DEVELOPER_ERROR (10)`.
+- To enable sign-in: turn on the Google provider in Supabase Auth, copy `provisioned_oauth_client_id` to `oauth_client_id` and `provisioned_android_oauth_clients` to `android_oauth_clients`, set `firebase_capabilities.google_sign_in` to `true`, run `python3 ci/prepare.py`, and flip `GoogleCredentialSignIn.enabled` to `true`.
 - All entries in the reference file are public Android client configuration. No Firebase Admin SDK credential belongs in the repository or Android app.
 
 ## Action needed: exposed Admin SDK key
 
 A Firebase Admin service-account key was shared as an attachment. Treat it as exposed. **Do not copy it or any replacement key into GitHub, a built APK/AAB, a CI artifact, a log, or another chat.**
+
+> **Status: still outstanding.** A second Admin SDK key (`oumaga-chat-app-firebase-adminsdk-fbsvc-12ed5078c5.json`, project `oumaga-chat-app`, service account `firebase-adminsdk-fbsvc@oumaga-chat-app.iam.gserviceaccount.com`) was shared again. It has deliberately **not** been added to the repository, and `ci/test_firebase_public_client_config.py` asserts that no `private_key` / `BEGIN PRIVATE KEY` material appears in any committed Firebase config. The rotation steps below still apply to this key.
 
 1. In Google Cloud Console for `oumaga-chat-app`, go to **IAM & Admin → Service Accounts → the Firebase Admin service account → Keys**.
 2. Arrange a secure rotation: create a new key in the authorized console; store it only in an approved secret store. Minimize the overlap between new and old keys.

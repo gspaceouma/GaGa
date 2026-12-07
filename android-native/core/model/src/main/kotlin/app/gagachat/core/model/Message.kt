@@ -63,6 +63,9 @@ data class Message(
     // True when this IMAGE message is a sticker: rendered without a bubble card,
     // at a fixed size, and never re-compressed on the way out.
     @SerialName("sticker") val sticker: Boolean = false,
+    // `@name` references resolved at send time. Persisted in `messages.metadata`
+    // so no schema change is needed; drives the MENTIONS notification producer.
+    @SerialName("mentions") val mentions: List<Mention> = emptyList(),
 ) {
     /** Authoritative timestamp for ordering: server time when available, else client. */
     val sortTimestamp: Long get() = createdAtServer ?: createdAtClient

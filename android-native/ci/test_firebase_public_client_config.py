@@ -211,5 +211,63 @@ class FirebaseClientConfigTest(unittest.TestCase):
         self.assertTrue(public["SUPABASE_REALTIME_ANON_KEY"])
 
 
+class ProvisionedOAuthRegistrationTest(unittest.TestCase):
+    """The Firebase console already holds the Google OAuth clients.
+
+    They are recorded in `provisioned_*` rather than `oauth_client_id` /
+    `android_oauth_clients` because Supabase Auth's Google provider is still
+    disabled, so the app must not advertise a sign-in it cannot complete.
+    These tests keep that split honest in both directions.
+    """
+
+    def setUp(self) -> None:
+        self.public = _public()
+        self.firebase = self.public["firebase"]
+        self.capabilities = self.public.get("firebase_capabilities", {})
+
+    def test_provisioned_clients_never_reach_the_build_config(self):
+        if self.capabilities.get("google_sign_in"):
+            self.skipTest("capability enabled: clients belong in the build config")
+        for client in _release_client().get("oauth_client", []):
+            self.assertNotIn(
+                client["client_id"],
+                {e["client_id"] for e in self.firebase["provisioned_android_oauth_clients"]},
+                "a provisioned OAuth client leaked into google-services.json while "
+                "google_sign_in is disabled",
+            )
+
+    def test_provisioned_clients_cover_every_shipping_certificate(self):
+        """Enabling sign-in later must not strand a channel without a client."""
+        registered = {
+            e["certificate_hash"].lower()
+            for e in self.firebase["provisioned_android_oauth_clients"]
+        }
+        registry = json.loads((ROOT / "ci/signing-identities.json").read_text())
+        for name, channel in registry["channels"].items():
+            if channel.get("status") not in {"verified", "pending"}:
+                continue
+            if not channel.get("applies_to"):
+                continue
+            sha1 = channel.get("sha1", "").lower()
+            if not sha1:
+                continue
+            self.assertIn(
+                sha1,
+                registered,
+                f"signing channel {name!r} (sha1 {sha1}) has no Firebase OAuth client; "
+                "Google Sign-In would fail with DEVELOPER_ERROR (10) on that channel",
+            )
+
+    def test_provisioned_web_client_is_a_google_client_id(self):
+        web = self.firebase.get("provisioned_oauth_client_id", "")
+        self.assertTrue(web.endswith(".apps.googleusercontent.com"), web)
+        self.assertTrue(web.startswith(self.firebase["gcm_defaultSenderId"] + "-"), web)
+
+    def test_provisioned_clients_are_public_configuration_only(self):
+        raw = json.dumps(self.firebase).lower()
+        for forbidden in ("private_key", "-----begin private key-----", "client_secret"):
+            self.assertNotIn(forbidden, raw)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,8 @@ export type Push = {
   title?: string; body?: string; request_id?: string; actor_id?: string; event_id?: string;
   data?: Record<string, string>;
   message_preview?: string; room_id?: string; is_video?: boolean | string;
+  /** The recipient was @mentioned: route to the Mentions filter and channel. */
+  is_mention?: boolean | string;
 };
 export const supportedTypes = new Set(["message", "call", "call_cancel", "call_ended", "friend_request", "friend_accepted"]);
 
@@ -17,6 +19,13 @@ export function buildMessage(body: Push, token: string) {
     data.sender_name = String(body.sender_name ?? "GaGa").slice(0, 100);
     data.title = data.sender_name;
     data.message_preview = String(body.message_preview ?? "New message").slice(0, 500);
+    // `mention` is the key Android's NotificationCategory.MENTIONS matches, so
+    // a mentioned recipient sees the push under Mentions even when the same
+    // chat is otherwise muted to All-only.
+    if (body.is_mention === true || body.is_mention === "true") {
+      data.mention = "true";
+      data.is_mention = "true";
+    }
   } else if (body.type === "friend_request" || body.type === "friend_accepted") {
     // Friend events are addressed to a user and must be handled in Android's
     // friend notification channel; they have no conversation id.

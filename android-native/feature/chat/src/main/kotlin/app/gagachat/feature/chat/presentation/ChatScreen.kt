@@ -806,6 +806,7 @@ fun ChatRoute(
                     onStopRecording = viewModel::stopVoiceRecordingAndSend,
                     onCancelRecording = viewModel::cancelVoiceRecording,
                     enterToSend = enterToSend,
+                    mentionCandidates = state.mentionCandidates,
                 )
             }
         }

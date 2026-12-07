@@ -74,6 +74,13 @@ data class ChatInfoUiState(
     val isGroup: Boolean = false,
     val isPinned: Boolean = false,
     val isMuted: Boolean = false,
+    /**
+     * Per-chat disappearing-message override in seconds.
+     * `null` = inherit the account-wide default, `0` = never expire here.
+     */
+    val disappearingSeconds: Int? = null,
+    /** False until the override has been read at least once from the server. */
+    val disappearingLoaded: Boolean = false,
 )
 
 /**
@@ -111,6 +118,57 @@ class ChatInfoViewModel @Inject constructor(
 
     private val _settingsBusy = MutableStateFlow(false)
     val settingsBusy: StateFlow<Boolean> = _settingsBusy.asStateFlow()
+
+    /**
+     * Per-chat disappearing override. Held outside the derived [state] because
+     * it is fetched once over the network rather than observed from Room; the
+     * value is folded into the state below so the UI has a single source.
+     */
+    private val _disappearingSeconds = MutableStateFlow<Int?>(null)
+    private val _disappearingLoaded = MutableStateFlow(false)
+
+    init {
+        refreshDisappearing()
+    }
+
+    private fun refreshDisappearing() {
+        if (conversationId.isBlank()) return
+        viewModelScope.launch {
+            try {
+                _disappearingSeconds.value = privacyApi.getChatDisappearing(conversationId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline or the RPC is not deployed yet: keep the account
+                // default in effect rather than inventing an override.
+            } finally {
+                _disappearingLoaded.value = true
+            }
+        }
+    }
+
+    /**
+     * Saves the per-chat override and reflects it optimistically. On failure the
+     * previous value is restored so the switch never claims a setting the
+     * server rejected.
+     */
+    fun setDisappearing(seconds: Int?) {
+        if (!_disappearingLoaded.value || !_settingsBusy.compareAndSet(false, true)) return
+        val previous = _disappearingSeconds.value
+        _disappearingSeconds.value = seconds
+        viewModelScope.launch {
+            try {
+                _disappearingSeconds.value = privacyApi.saveChatDisappearing(conversationId, seconds)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _disappearingSeconds.value = previous
+                _notice.value = "Couldn't save disappearing messages for this chat."
+            } finally {
+                _settingsBusy.value = false
+            }
+        }
+    }
 
     fun setPinned(pinned: Boolean) = saveChatPreference(pinned = pinned)
     fun setMuted(muted: Boolean) = saveChatPreference(muted = muted)
@@ -194,7 +252,9 @@ class ChatInfoViewModel @Inject constructor(
         messageRepository.observeMessages(conversationId),
         conversationRepository.observeConversation(conversationId),
         otherUserFlow,
-    ) { messages, conversation, otherUser ->
+        _disappearingSeconds,
+        _disappearingLoaded,
+    ) { messages, conversation, otherUser, disappearingSeconds, disappearingLoaded ->
         val newestFirst = messages.asReversed()
         ChatInfoUiState(
             conversationId = conversationId,
@@ -202,6 +262,8 @@ class ChatInfoViewModel @Inject constructor(
             isGroup = conversation?.type == app.gagachat.core.model.ConversationType.GROUP,
             isPinned = conversation?.isPinned ?: false,
             isMuted = conversation?.isMuted ?: false,
+            disappearingSeconds = disappearingSeconds,
+            disappearingLoaded = disappearingLoaded,
             title = otherUser?.displayLabel?.takeIf { it.isNotBlank() }
                 ?: conversation?.displayTitle(currentUserId)
                 ?: "Chat",

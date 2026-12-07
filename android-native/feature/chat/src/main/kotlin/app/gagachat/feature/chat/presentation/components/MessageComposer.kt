@@ -87,7 +87,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.gagachat.core.model.Mention
 import app.gagachat.core.model.Message
+import app.gagachat.core.model.activeMentionQuery
+import app.gagachat.core.model.applyMention
 import app.gagachat.core.ui.component.MessengerQuickCircle
 import app.gagachat.core.ui.theme.GagaDimens
 import app.gagachat.core.ui.theme.MessengerTokens
@@ -146,6 +149,11 @@ fun MessageComposer(
     onOpenStickers: () -> Unit = {},
     /** `chats.enterToSend` — Enter sends the message instead of inserting a newline. */
     enterToSend: Boolean = true,
+    /**
+     * Everyone who can be `@mentioned` here, already excluding the signed-in
+     * user. An empty list simply means the picker never opens.
+     */
+    mentionCandidates: List<Mention> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     var showAttachSheet by remember { mutableStateOf(false) }
@@ -181,6 +189,29 @@ fun MessageComposer(
                 EditBanner(message = editingMessage, onCancel = onCancelEdit)
             } else if (replyTo != null && !isRecording) {
                 ReplyPreview(message = replyTo, onCancel = onCancelReply)
+            }
+            // The `@` picker is derived from the draft, not from a separate
+            // visibility flag: it opens exactly while the caret sits inside a
+            // mention token and closes the moment the token is completed or
+            // abandoned. That keeps it correct across edits, deletes and
+            // cursor moves without any extra state to keep in sync.
+            val mentionQuery = if (isRecording) null else activeMentionQuery(draft)
+            val mentionSuggestions = if (mentionQuery == null) {
+                emptyList()
+            } else {
+                mentionCandidates
+                    .filter { it.displayName.contains(mentionQuery.query, ignoreCase = true) }
+                    .take(MAX_MENTION_SUGGESTIONS)
+            }
+            if (mentionSuggestions.isNotEmpty() && mentionQuery != null) {
+                MentionSuggestions(
+                    candidates = mentionSuggestions,
+                    query = mentionQuery.query,
+                    onPick = { mention ->
+                        val (next, _) = applyMention(draft, mentionQuery, mention)
+                        onDraftChange(next)
+                    },
+                )
             }
             if (showEmojiPanel && !isRecording) {
                 EmojiPanel(onPick = { emoji -> onDraftChange(draft + emoji) })
@@ -846,6 +877,79 @@ private fun EmojiPanel(onPick: (String) -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** How many names the `@` picker shows before the user has to type more. */
+private const val MAX_MENTION_SUGGESTIONS = 6
+
+/**
+ * The `@` autocomplete strip that sits directly above the input row.
+ *
+ * It is a plain row of chips rather than a dropdown anchored to the caret: the
+ * composer lives at the bottom of the screen with the keyboard already covering
+ * most of it, so anything that floats upward from the caret would fight the IME
+ * for the same space. Chips in the composer's own column stay above the
+ * keyboard and never overlap the field being typed into.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MentionSuggestions(
+    candidates: List<Mention>,
+    query: String,
+    onPick: (Mention) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GagaDimens.space12)
+            .testTag("chat-mention-suggestions"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(GagaDimens.space8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            candidates.forEach { candidate ->
+                Surface(
+                    onClick = { onPick(candidate) },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Person,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = candidate.displayName,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        if (query.isNotEmpty() && candidates.isEmpty()) {
+            // Unreachable today (the caller only renders the strip when there
+            // is at least one match) but kept so the composable is honest if
+            // the filtering rule changes.
+            Text(
+                text = "No one matches @$query",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
         }
     }
 }

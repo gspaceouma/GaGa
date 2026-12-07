@@ -7,6 +7,7 @@ import app.gagachat.core.model.Conversation
 import app.gagachat.core.model.ConversationMember
 import app.gagachat.core.model.ConversationType
 import app.gagachat.core.model.MemberRole
+import app.gagachat.core.model.Mention
 import app.gagachat.core.model.Message
 import app.gagachat.core.model.MessageStatus
 import app.gagachat.core.model.MessageType
@@ -114,7 +115,27 @@ fun MessageRow.toDomain(): Message {
         pollQuestion = meta?.obj("poll")?.string("question"),
         pollOptions = meta?.obj("poll")?.stringList("options") ?: emptyList(),
         sticker = meta?.boolean("sticker") ?: false,
+        mentions = meta?.mentionList("mentions") ?: emptyList(),
     )
+}
+
+/**
+ * Reads `metadata.mentions` as `[{user_id, name}]`.
+ *
+ * Hand-written rather than `Json.decodeFromJsonElement` so one malformed entry
+ * from an older client cannot throw away the whole message on read.
+ */
+private fun JsonObject.mentionList(key: String): List<Mention> {
+    val array = this[key] as? JsonArray ?: return emptyList()
+    return array.mapNotNull { element ->
+        val obj = element as? JsonObject ?: return@mapNotNull null
+        val userId = obj.string("user_id") ?: return@mapNotNull null
+        if (userId.isBlank()) return@mapNotNull null
+        Mention(
+            userId = userId,
+            displayName = obj.string("name").orEmpty(),
+        )
+    }
 }
 
 /**

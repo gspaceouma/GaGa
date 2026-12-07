@@ -51,6 +51,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -87,6 +88,7 @@ interface MessageRepository {
         senderAvatar: String?,
         text: String,
         replyToMessageId: String? = null,
+        mentions: List<app.gagachat.core.model.Mention> = emptyList(),
     ): AppResult<Message>
 
     suspend fun sendLocation(
@@ -413,6 +415,7 @@ class DefaultMessageRepository @Inject constructor(
         senderAvatar: String?,
         text: String,
         replyToMessageId: String?,
+        mentions: List<app.gagachat.core.model.Mention>,
     ): AppResult<Message> = withContext(dispatchers.io) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
@@ -433,6 +436,7 @@ class DefaultMessageRepository @Inject constructor(
             status = MessageStatus.PENDING,
             senderName = senderName,
             senderAvatar = senderAvatar,
+            mentions = mentions.distinctBy { it.userId },
         )
         messageDao.upsert(pending.toEntity())
         updateConversationPreview(conversationId, clientMessageId, trimmed, now)
@@ -1170,6 +1174,19 @@ class DefaultMessageRepository @Inject constructor(
             }
             message.liveExpiresAt?.let { put("live_expires_at", it) }
             if (message.sticker) put("sticker", true)
+            // Mentions ride in `metadata` because `messages` has no dedicated
+            // column; the array is the contract the MENTIONS notification
+            // producer and the recipient's highlight both read.
+            if (message.mentions.isNotEmpty()) {
+                putJsonArray("mentions") {
+                    message.mentions.forEach { mention ->
+                        addJsonObject {
+                            put("user_id", mention.userId)
+                            put("name", mention.displayName)
+                        }
+                    }
+                }
+            }
             if (!message.pollQuestion.isNullOrBlank() && message.pollOptions.isNotEmpty()) {
                 putJsonObject("poll") {
                     put("question", message.pollQuestion.orEmpty())

@@ -95,6 +95,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,6 +104,7 @@ import androidx.compose.ui.unit.dp
 import app.gagachat.core.common.util.LinkDetector
 import app.gagachat.core.model.LinkPreview
 import app.gagachat.core.model.Message
+import app.gagachat.core.model.mentionRanges
 import app.gagachat.core.model.sharedContactAccountId
 import app.gagachat.core.model.MessageStatus
 import app.gagachat.core.model.MessageType
@@ -498,6 +501,10 @@ private fun MessageContent(
         MessageType.TEXT -> TextWithLinkPreview(
             message = message,
             contentColor = contentColor,
+            // On an outgoing bubble `primary` is the bubble itself, so a
+            // primary-coloured mention would vanish. Weight carries the
+            // emphasis there and colour carries it on incoming bubbles.
+            mentionAccent = if (isOutgoing) Color.White else MaterialTheme.colorScheme.primary,
             linkPreview = linkPreview,
             onRequestLinkPreview = onRequestLinkPreview,
         )
@@ -547,17 +554,33 @@ private fun MessageContent(
 private fun TextWithLinkPreview(
     message: Message,
     contentColor: Color,
+    mentionAccent: Color,
     linkPreview: LinkPreview?,
     onRequestLinkPreview: (String) -> Unit,
 ) {
     val text = message.text.orEmpty()
     val url = remember(text) { LinkDetector.firstUrl(text) }
+    // Only the tokens that were actually resolved at send time are highlighted,
+    // so an `@` that names nobody stays plain text instead of looking like a
+    // mention that failed to notify.
+    val highlighted = remember(text, message.mentions, mentionAccent) {
+        buildAnnotatedString {
+            append(text)
+            mentionRanges(text, message.mentions).forEach { range ->
+                addStyle(
+                    SpanStyle(color = mentionAccent, fontWeight = FontWeight.SemiBold),
+                    range.first,
+                    range.last + 1,
+                )
+            }
+        }
+    }
     LaunchedEffect(url) {
         if (url != null && linkPreview == null) onRequestLinkPreview(url)
     }
     Column {
         Text(
-            text = text,
+            text = highlighted,
             style = MaterialTheme.typography.bodyLarge,
             color = contentColor,
         )

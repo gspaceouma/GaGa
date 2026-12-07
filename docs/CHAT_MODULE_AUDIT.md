@@ -549,3 +549,101 @@ symbol (`animateFloatAsState`, `tween`, `Icons.Filled.Star`,
 `Icons.Outlined.StarBorder`, `kotlinx.coroutines.delay`), and a check that no
 positional `MessageActionCapabilities(...)` construction exists that the two new
 fields would break. The 163-test CI suite and the hosting suite still pass.
+
+---
+
+## 13. Phase 3 — mentions and per-chat disappearing overrides
+
+Phase 3 closes the two gaps the Phase 0 matrix marked as genuinely absent from
+`chat-core`: `@`-mentions had a notification classifier but no producer, and
+disappearing messages had a server TTL but no way to override it per
+conversation.
+
+### 13.1 Mentions are parsed from the text, not from the picker
+
+`core/model/Mention.kt` owns the whole grammar. `activeMentionQuery` opens the
+picker only when the caret sits inside a token that begins with `@` at index 0
+or after whitespace, contains no whitespace, and is at most 64 characters. That
+single rule is what keeps `name@example.com` from opening a contact list mid
+email address, and what stops a 200-character paste from being scanned on every
+keystroke.
+
+The picker is an autocomplete, not the source of truth. `ChatViewModel.send`
+re-runs `extractMentions` over the final text against the conversation's member
+list, so a mention typed by hand still resolves and a name edited away after
+picking resolves to nothing. `extractMentions` matches longest-name-first with a
+non-alphanumeric right boundary, which is why `@Ada` never matches inside
+`@Adam`, and dedupes by user id.
+
+Mentions ride in `messages.metadata.mentions` rather than a new column. The
+`metadata` jsonb is already the extension point for location, polls, contacts,
+stickers and view-once state, so the feature works against the live database
+with no schema change and no RLS review. `DtoMappers` reads the array with a
+hand-written lenient parser instead of `decodeFromJsonElement`, so one malformed
+entry cannot drop an entire message from the timeline.
+
+`MessageComposer` renders the candidates as a horizontally scrolling chip strip
+rather than a caret-anchored dropdown, because the composer already sits above
+the IME and a floating menu would be pushed off-screen on short devices.
+`MessageBubble` highlights exactly the tokens that `mentionRanges` can match, so
+an `@` that named nobody stays plain text instead of looking like a mention that
+silently failed to notify.
+
+### 13.2 The producer writes to the inbox, not to FCM
+
+`send-fcm-push` now understands `is_mention` and the payload tests cover both
+the boolean and string forms. What it does not have is a caller: the function
+that dispatches ordinary message pushes, `public.gaga_notify_message_push()`, is
+part of the hosted baseline and its body is not in version control. Rewriting it
+to add a flag would have been guesswork that could have dropped every message
+push in production.
+
+`20261208150000_message_mention_notifications.sql` therefore produces mentions
+through the surface the Mentions tab actually reads. An `AFTER INSERT` trigger
+on `messages` fans `metadata.mentions` out into one `notifications` row per
+mentioned member, skipping the sender, skipping anyone outside
+`chats.participants`, and skipping a message that already has a row. Each insert
+sits in its own subtransaction, so a notification problem can never roll back
+the message that triggered it. `type` stays `message` because the column and the
+Android `NotificationType` mapping are enum-backed; the mention-ness lives in
+`data.type`, `data.mention` and `data.is_mention`, which is precisely what
+`NotificationCategory.MENTIONS` matches.
+
+`gaga_mention_notifications(limit)` exposes the filtered feed server-side so the
+tab can page without pulling the whole inbox.
+
+### 13.3 Disappearing overrides live in `chat_user_settings`
+
+`20261208140000_chat_disappearing_override.sql` adds
+`chat_user_settings.disappearing_seconds` with a CHECK constraint limited to the
+four values the UI offers (`0`, `86400`, `604800`, `7776000`) plus `NULL` for
+"inherit". The constraint matters: a negative value would put `expires_at` in
+the past and silently delete every new message in the chat.
+
+The trigger was rewritten rather than extended. `0` has to short-circuit
+*before* the account default is read, otherwise "never expire in this chat"
+would quietly inherit an account-wide 24 hours. The read and write RPCs both
+check chat membership before answering, so an outsider cannot probe another
+conversation's settings even though the value itself is not sensitive.
+
+On the client, `ChatInfoViewModel` fetches the override once, folds it into
+`ChatInfoUiState`, and saves optimistically with rollback on failure so the row
+never claims a duration the server rejected. The control is a single
+`ListItem` in `GagaConversationSettings` that opens a five-option dialog; the
+row is hidden entirely when no callback is supplied, so a screen that has not
+wired the RPC is not offered a control that cannot be saved.
+
+### 13.4 Verification
+
+No JDK or Android SDK is available in this environment, so Gradle could not run
+and no APK was produced. Kotlin was verified statically: brace/paren/bracket
+balance across all twelve touched files, import resolution for every new symbol
+(`JsonElement`, `jsonPrimitive`, `contentOrNull`, `buildAnnotatedString`,
+`SpanStyle`, `AlertDialog`, `TextButton`, `testTag`), and an arity check that the
+five-flow `combine` in `ChatInfoViewModel` uses the 5-argument overload.
+
+`android-native/ci` passes 167/167 and the `send-fcm-push` node suite passes
+7/7. `check_schema_coverage.py --strict` passes, so the two new migrations
+reference no table outside the recorded baseline. `check_public_surface.py`
+still fails on the known `gagachat.app` DNS suspension, which predates this
+phase and is tracked in `docs/DNS_OUTAGE_GAGACHAT_APP_2026-12-06.md`.
