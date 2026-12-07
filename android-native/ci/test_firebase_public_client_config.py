@@ -21,6 +21,17 @@ from test_firestore_security_rules import FirebaseRulesHardeningTests  # noqa: F
 # and this gate is what runs on `supabase/functions/**` changes.
 sys.path.insert(0, str(ROOT.parent / "supabase" / "tests"))
 from test_function_auth_posture import FunctionAuthPostureTests  # noqa: F401
+# Same reason again: `supabase/migrations/**` is a trigger path for this
+# workflow, and the SQL suites in supabase/tests are what assert the storage
+# and RLS invariants those migrations are supposed to establish. The suites
+# themselves need Docker, so this gate checks the properties that decide
+# whether they are safe and whether they are wired up at all.
+from test_supabase_sql_suites import (  # noqa: F401
+    MediaInvariantTests,
+    RunnerRegistryTests,
+    SuiteDiscoveryTests,
+    SuiteSafetyTests,
+)
 
 
 def setUpModule() -> None:
