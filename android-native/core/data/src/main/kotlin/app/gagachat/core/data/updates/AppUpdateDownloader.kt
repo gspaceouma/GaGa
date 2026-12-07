@@ -184,10 +184,16 @@ class AppUpdateDownloader @Inject constructor(
 
         /**
          * First-party origins plus the GitHub Releases asset hosts our
-         * `gagachat.app/downloads/<asset>` endpoints redirect to. Kept explicit so a
+         * `.../downloads/<asset>` endpoints redirect to. Kept explicit so a
          * redirect can never land on an arbitrary third-party origin.
+         *
+         * `oumaga-chat-app.web.app` is the canonical Firebase Hosting domain
+         * while the `gagachat.app` custom domain is suspended; the legacy hosts
+         * stay listed so a manifest served from either origin still downloads.
          */
         private val ALLOWED_HOSTS = setOf(
+            "oumaga-chat-app.web.app",
+            "oumaga-chat-app.firebaseapp.com",
             "gagachat.app",
             "www.gagachat.app",
             "oumagachat.web.app",

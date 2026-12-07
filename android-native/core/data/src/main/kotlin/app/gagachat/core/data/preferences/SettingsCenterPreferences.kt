@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -34,6 +36,7 @@ import javax.inject.Singleton
 class SettingsCenterPreferences @Inject constructor(
     private val store: SettingsToggleStore,
     private val privacy: AccountPrivacyController,
+    private val chatDefaults: ChatDefaultsController,
 ) {
 
     // ---------------------------------------------------------------------
@@ -105,6 +108,49 @@ class SettingsCenterPreferences @Inject constructor(
     }
 
     // ---------------------------------------------------------------------
+    // Account-wide chat defaults — backend-enforced
+    // ---------------------------------------------------------------------
+
+    /**
+     * `chats.disappearingDefault` — how long a newly sent message lives.
+     *
+     * Server-enforced: the value is stored in `chat_preferences.defaults` and
+     * read by the `trg_messages_disappearing_default` trigger, which stamps
+     * `messages.expires_at` on insert. Writing only to the device store (the
+     * previous behaviour) left every message permanent.
+     */
+    val disappearingDefault: Flow<String> =
+        store.choices.map { it[KEY_DISAPPEARING_DEFAULT] ?: DISAPPEARING_OFF }
+
+    /**
+     * Persists the disappearing default locally, then on the server. The local
+     * write happens first so the UI responds immediately; it rolls back if the
+     * RPC fails, because a control that claims "24 hours" while the backend
+     * stamps no expiry is worse than a visible error.
+     */
+    suspend fun setDisappearingDefault(value: String) {
+        val before = store.choices.first()[KEY_DISAPPEARING_DEFAULT] ?: DISAPPEARING_OFF
+        store.setChoice(KEY_DISAPPEARING_DEFAULT, value)
+        try {
+            chatDefaults.saveChatDefaults(buildJsonObject { put(SERVER_KEY_DISAPPEARING, value) })
+        } catch (error: Exception) {
+            store.setChoice(KEY_DISAPPEARING_DEFAULT, before)
+            throw error
+        }
+    }
+
+    /**
+     * Mirrors the authoritative defaults into the local store so a fresh
+     * install (or a second device) shows the retention window the server is
+     * actually applying.
+     */
+    suspend fun seedChatDefaultsFromServer() {
+        val defaults = runCatching { chatDefaults.readChatDefaults() }.getOrNull() ?: return
+        val value = defaults[SERVER_KEY_DISAPPEARING]?.jsonPrimitive?.contentOrNull ?: return
+        if (value.isNotBlank()) store.setChoice(KEY_DISAPPEARING_DEFAULT, value)
+    }
+
+    // ---------------------------------------------------------------------
     // Chat — local consumers
     // ---------------------------------------------------------------------
 
@@ -155,5 +201,13 @@ class SettingsCenterPreferences @Inject constructor(
         const val KEY_SAVE_TO_GALLERY = "chats.saveToGallery"
         const val KEY_WIFI_ONLY_UPLOADS = "network.wifiOnlyUploads"
         const val KEY_DATA_SAVER = "network.dataSaver"
+        /** Local store key — matches the Settings Center row exactly. */
+        const val KEY_DISAPPEARING_DEFAULT = "chats.disappearingDefault"
+
+        /** Server key inside `chat_preferences.defaults` (read by the trigger). */
+        const val SERVER_KEY_DISAPPEARING = "disappearingDefault"
+
+        /** UI token used by the Settings Center choice row for "never". */
+        const val DISAPPEARING_OFF = "Off"
     }
 }

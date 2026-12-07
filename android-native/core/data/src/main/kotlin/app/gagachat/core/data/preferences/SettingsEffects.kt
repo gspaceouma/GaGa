@@ -136,8 +136,8 @@ object SettingsEffects {
         ),
         SettingsEffect(
             key = "chats.disappearingDefault",
-            status = SettingsStatus.PLANNED,
-            consumer = "No production consumer yet",
+            status = SettingsStatus.LIVE,
+            consumer = "SettingsCenterPreferences.setDisappearingDefault -> rpc/gaga_save_chat_defaults",
         ),
         SettingsEffect(
             key = "chats.enterToSend",

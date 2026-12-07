@@ -8,10 +8,11 @@ class QrPayloadTest {
     private val id = "e3bb7ca9-2f3e-4965-a4dd-f8124077dc13"
 
     @Test fun encodesShareableProfileLink() {
-        assertEquals("https://gagachat.app/profile/$id", QrPayload.encodeUser(id))
+        assertEquals("https://oumaga-chat-app.web.app/profile/$id", QrPayload.encodeUser(id))
     }
 
     @Test fun decodesNewAndLegacyCodes() {
+        assertEquals(id, QrPayload.decodeUserId("https://oumaga-chat-app.web.app/profile/$id"))
         assertEquals(id, QrPayload.decodeUserId("https://gagachat.app/profile/$id"))
         assertEquals(id, QrPayload.decodeUserId("gaga://user/$id"))
         assertEquals(id, QrPayload.decodeUserId("gagachat://profile/$id"))

@@ -17,7 +17,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 PUBLIC = BASE / "public"
-SITE = "https://gagachat.app"
+SITE = "https://oumaga-chat-app.web.app"
 PUBLIC_PAGES = {
     "index.html": "/",
     "download.html": "/download",
@@ -25,7 +25,12 @@ PUBLIC_PAGES = {
     "terms.html": "/terms",
     "delete-account.html": "/delete-account",
 }
-VERIFICATION = "nmyW__zH-LC191JoeiIxM8EQbOOrcTYUL8A0nuay7l0"
+# Both Search Console properties are verified from the same head: the
+# URL-prefix property uses the meta tag, and the older token is retained so the
+# previously verified property is not lost during the domain migration.
+VERIFICATION = "r1RIACY44uVA1SVD6Cy_-zyFQgcTpwwYgSn-6C9yI1Y"
+LEGACY_VERIFICATION = "nmyW__zH-LC191JoeiIxM8EQbOOrcTYUL8A0nuay7l0"
+VERIFICATION_HTML = "google5c5c7934b5445edd.html"
 
 
 class HeadParser(HTMLParser):
@@ -75,14 +80,50 @@ def read_head(name: str) -> HeadParser:
     return p
 
 
+def graph_nodes(head: HeadParser) -> list[dict]:
+    """Return the JSON-LD nodes, whether the page uses a bare object or @graph."""
+    document = json.loads(head.json_ld)
+    return document.get("@graph", [document])
+
+
+def app_node(head: HeadParser) -> dict:
+    node = next(n for n in graph_nodes(head) if n.get("@type") == "SoftwareApplication")
+    return node
+
+
 class SeoSourceChecks(unittest.TestCase):
     def test_search_console_verification_in_homepage_head_once(self) -> None:
         source = (PUBLIC / "index.html").read_text(encoding="utf-8")
         head = read_head("index.html")
         tokens = [m["content"] for m in head.meta
                   if m.get("name") == "google-site-verification"]
-        self.assertEqual(tokens, [VERIFICATION])
-        self.assertEqual(source.count("google-site-verification"), 1)
+        self.assertEqual(tokens, [VERIFICATION, LEGACY_VERIFICATION])
+        self.assertEqual(source.count("google-site-verification"), 2)
+        self.assertEqual(len(set(tokens)), len(tokens), "duplicate verification token")
+
+    def test_verification_html_file_is_served_for_url_prefix_property(self) -> None:
+        path = PUBLIC / VERIFICATION_HTML
+        self.assertTrue(path.exists(), f"{VERIFICATION_HTML} must exist for URL-prefix verification")
+        body = path.read_text(encoding="utf-8").strip()
+        self.assertEqual(body, "google-site-verification: " + VERIFICATION_HTML)
+
+    def test_structured_data_graph_is_valid_and_cross_linked(self) -> None:
+        head = read_head("index.html")
+        nodes = graph_nodes(head)
+        types = {n.get("@type") for n in nodes}
+        self.assertEqual(types, {"Organization", "WebSite", "SoftwareApplication"})
+        ids = {n["@id"] for n in nodes}
+        self.assertEqual(len(ids), len(nodes), "every node needs a unique @id")
+        website = next(n for n in nodes if n["@type"] == "WebSite")
+        app = next(n for n in nodes if n["@type"] == "SoftwareApplication")
+        self.assertIn(website["publisher"]["@id"], ids)
+        self.assertIn(app["publisher"]["@id"], ids)
+        # A rating without real reviews is invalid for the Software App rich
+        # result and is what produced the Search Console "Review snippets"
+        # error. It must stay absent until genuine reviews exist.
+        for node in nodes:
+            self.assertNotIn("aggregateRating", node)
+            self.assertNotIn("review", node)
 
     def test_public_pages_have_matching_self_canonicals(self) -> None:
         for file, relative in PUBLIC_PAGES.items():
@@ -102,6 +143,8 @@ class SeoSourceChecks(unittest.TestCase):
         urls = [node.text for node in tree.findall(f".//{ns}loc")]
         self.assertEqual(set(urls), {SITE + x for x in PUBLIC_PAGES.values()})
         self.assertEqual(len(urls), len(set(urls)))
+        # A <lastmod> that never moves tells crawlers nothing changed.
+        self.assertTrue(tree.findall(f".//{ns}lastmod"))
 
     def test_robots_and_clean_urls_match_sitemap(self) -> None:
         robots = (PUBLIC / "robots.txt").read_text(encoding="utf-8")
@@ -112,9 +155,9 @@ class SeoSourceChecks(unittest.TestCase):
 
     def test_homepage_application_json_ld_has_no_fake_rating(self) -> None:
         head = read_head("index.html")
-        app = json.loads(head.json_ld)
+        app = app_node(head)
         self.assertEqual(app["@type"], "SoftwareApplication")
-        self.assertEqual(app["operatingSystem"], "Android")
+        self.assertTrue(app["operatingSystem"].startswith("Android"))
         self.assertEqual(app["url"], SITE + "/")
         self.assertNotIn("aggregateRating", app)
 
@@ -139,10 +182,9 @@ class SeoSourceChecks(unittest.TestCase):
     def test_homepage_and_download_versions_are_consistent(self) -> None:
         home = read_head("index.html")
         download = read_head("download.html")
-        home_app = json.loads(home.json_ld)
-        download_app = json.loads(download.json_ld)
-        self.assertEqual(home_app["softwareVersion"], "2.9.6")
-        self.assertEqual(download_app["softwareVersion"], "2.9.6")
+        home_app = app_node(home)
+        download_app = app_node(download)
+        self.assertEqual(home_app["softwareVersion"], download_app["softwareVersion"])
         self.assertEqual(download_app["applicationCategory"], "CommunicationApplication")
 
     def test_download_metadata_uses_messaging_and_calling_positioning(self) -> None:
@@ -150,7 +192,7 @@ class SeoSourceChecks(unittest.TestCase):
         self.assertIn("private messaging", html.lower())
         self.assertIn("group chats", html.lower())
         self.assertNotIn("daily planning", html.lower())
-        self.assertIn('rel="canonical" href="https://gagachat.app/download"', html)
+        self.assertIn(f'rel="canonical" href="{SITE}/download"', html)
 
     def test_download_explains_existing_email_sign_in(self) -> None:
         text = (PUBLIC / "download.html").read_text(encoding="utf-8").lower()

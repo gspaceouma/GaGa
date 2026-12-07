@@ -48,8 +48,19 @@ data class SupabaseConfig(
         ?: "$realtimeUrl?apikey=&vsn=1.0.0"
 
     companion object {
-        /** Public site / App Link host used for auth email redirects. */
-        const val SITE_URL = "https://gagachat.app"
+        /**
+         * Public site / App Link host used for auth email redirects.
+         *
+         * The custom domain `gagachat.app` is suspended (its registrar contact
+         * verification lapsed, so it publishes no A/AAAA record). Firebase
+         * Hosting's default domain serves the same `hosting/public` tree, so it
+         * is the canonical host until the custom domain is restored. The legacy
+         * host stays in the App Link filters so old emailed links still resolve.
+         */
+        const val SITE_URL = "https://oumaga-chat-app.web.app"
+
+        /** Legacy custom domain, kept for links already in the wild. */
+        const val LEGACY_SITE_URL = "https://gagachat.app"
 
         fun fromBuildConfig(): SupabaseConfig = SupabaseConfig(
             url = BuildConfig.SUPABASE_URL.trimEnd('/'),

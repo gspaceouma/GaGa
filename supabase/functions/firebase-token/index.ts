@@ -27,6 +27,8 @@ const CUSTOM_TOKEN_AUD =
 const TOKEN_TTL_SECONDS = 3600;
 
 const allowedOrigins = new Set([
+  'https://oumaga-chat-app.web.app',
+  'https://oumaga-chat-app.firebaseapp.com',
   'https://gagachat.app',
   'https://oumagachat.web.app',
   'https://oumagachat.firebaseapp.com',

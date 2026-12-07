@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,8 +52,31 @@ class SettingsCenterPreferencesTest {
         }
     }
 
-    private fun facade(store: SettingsToggleStore, privacy: AccountPrivacyController) =
-        SettingsCenterPreferences(store, privacy)
+    private class FakeChatDefaults(
+        initial: JsonObject = JsonObject(emptyMap()),
+        private val failWrites: Boolean = false,
+    ) : ChatDefaultsController {
+        val server = MutableStateFlow(initial)
+        val patches = mutableListOf<JsonObject>()
+        var reads = 0
+        override suspend fun readChatDefaults(): JsonObject {
+            reads++
+            return server.value
+        }
+        override suspend fun saveChatDefaults(patch: JsonObject): JsonObject {
+            if (failWrites) error("network down")
+            patches += patch
+            val merged = JsonObject(server.value + patch)
+            server.value = merged
+            return merged
+        }
+    }
+
+    private fun facade(
+        store: SettingsToggleStore,
+        privacy: AccountPrivacyController,
+        chatDefaults: ChatDefaultsController = FakeChatDefaults(),
+    ) = SettingsCenterPreferences(store, privacy, chatDefaults)
 
     @Test
     fun `defaults match the Settings Center declarations`() = runTest {
@@ -139,6 +164,43 @@ class SettingsCenterPreferencesTest {
         val error = runCatching { f.setSearchableUsername(false) }.exceptionOrNull()
         assertTrue(error is IllegalStateException)
         assertTrue(f.searchableUsername.first())
+    }
+
+    @Test
+    fun `disappearing default writes the server chat defaults`() = runTest {
+        val chatDefaults = FakeChatDefaults()
+        val f = facade(FakeToggleStore(), FakePrivacy(), chatDefaults)
+
+        assertEquals("Off", f.disappearingDefault.first())
+
+        f.setDisappearingDefault("7 days")
+
+        assertEquals("7 days", f.disappearingDefault.first())
+        assertEquals(1, chatDefaults.patches.size)
+        assertEquals("7 days", chatDefaults.patches[0]["disappearingDefault"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `failed disappearing write rolls back the local value`() = runTest {
+        val f = facade(FakeToggleStore(), FakePrivacy(), FakeChatDefaults(failWrites = true))
+
+        val error = runCatching { f.setDisappearingDefault("24 hours") }.exceptionOrNull()
+
+        assertTrue(error is IllegalStateException)
+        assertEquals("Off", f.disappearingDefault.first())
+    }
+
+    @Test
+    fun `seed chat defaults mirrors the server value into the local store`() = runTest {
+        val chatDefaults = FakeChatDefaults(
+            buildJsonObject { put("disappearingDefault", "90 days") },
+        )
+        val f = facade(FakeToggleStore(), FakePrivacy(), chatDefaults)
+
+        f.seedChatDefaultsFromServer()
+
+        assertEquals("90 days", f.disappearingDefault.first())
+        assertEquals(1, chatDefaults.reads)
     }
 
     @Test

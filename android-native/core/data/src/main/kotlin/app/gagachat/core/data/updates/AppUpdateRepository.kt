@@ -287,22 +287,24 @@ class AppUpdateRepository @Inject constructor(
     companion object {
         private const val CHECK_INTERVAL_MS = 3 * 60 * 60 * 1000L
         private const val MAX_MANIFEST_BYTES = 32_768
-        const val MANIFEST_URL = "https://gagachat.app/app-updates/android.json"
+        const val MANIFEST_URL = "https://oumaga-chat-app.web.app/app-updates/android.json"
 
         /**
          * Manifest locations in priority order.
          *
-         * The custom domain is canonical, but `gagachat.app` currently publishes
-         * no A or AAAA record, so a client that only ever tried it would answer
-         * "Couldn't reach the update server" for every user on every check. The
-         * Firebase Hosting default domain serves the same `hosting/public` tree
-         * and resolves today, so it is the fallback. Both are first-party HTTPS
-         * URLs on the same immutable path, and the manifest they return is
-         * verified the same way, so trusting the fallback adds no new authority.
+         * `gagachat.app` is suspended: the registrar contact verification lapsed
+         * and the domain publishes no A or AAAA record, so a client that only
+         * tried it would answer "Couldn't reach the update server" for every user
+         * on every check. Firebase Hosting's default domain serves the same
+         * `hosting/public` tree and resolves today, so it is canonical. The
+         * legacy custom domain is kept second so the app starts working again the
+         * moment the domain is restored. Both are first-party HTTPS URLs on the
+         * same immutable path, and the manifest they return is verified the same
+         * way, so trusting the fallback adds no new authority.
          */
         val MANIFEST_URLS: List<String> = listOf(
             MANIFEST_URL,
-            "https://oumaga-chat-app.web.app/app-updates/android.json",
+            "https://gagachat.app/app-updates/android.json",
         )
         private const val PLAY_PACKAGE = "com.android.vending"
         private const val PLAY_DESTINATION = "https://play.google.com/store/apps/details?id=gagachat.app"

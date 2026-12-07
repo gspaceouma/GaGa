@@ -27,7 +27,9 @@ data class ScheduledCall(
     /** Deep link that opens the conversation and offers the call. */
     fun meetingLink(): String {
         val kind = if (isVideo) "video" else "audio"
-        return "https://gagachat.app/chat/$conversationId?call=$kind&at=$startAtMillis"
+        // Firebase Hosting default domain: the gagachat.app custom domain is
+        // suspended. The router accepts both, so older links keep working.
+        return "https://oumaga-chat-app.web.app/chat/$conversationId?call=$kind&at=$startAtMillis"
     }
 
     fun endAtMillis(): Long = startAtMillis + durationMinutes * 60_000L
