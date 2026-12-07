@@ -10,7 +10,15 @@ refusing to allow a GitHub App to create or update workflow
 `.github/workflows/<file>` without `workflows` permission
 ```
 
-Apply them from a checkout whose credentials carry the `workflows` scope:
+Apply them from a checkout whose credentials carry the `workflows` scope. The
+one-command path is `patches/apply.sh`, which refuses a dirty tree, applies all
+four in order, and commits:
+
+```bash
+patches/apply.sh
+```
+
+To apply them by hand instead:
 
 ```bash
 git apply patches/0001-publish-workflow-immutable-release-idempotency.patch
