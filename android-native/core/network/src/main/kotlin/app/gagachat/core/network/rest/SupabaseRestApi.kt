@@ -82,6 +82,24 @@ class SupabaseRestApi @Inject constructor(
         setBody(buildJsonObject { put("patch", patch) })
     }.body()
 
+    /**
+     * Account-wide chat defaults (`chat_preferences.defaults`).
+     *
+     * This is the document the server reads when it stamps
+     * `messages.expires_at`, so writing only to the device store would leave
+     * disappearing messages permanently disabled. The RPC rejects unknown keys
+     * and validates `disappearingDefault`, and returns the merged document.
+     */
+    suspend fun getChatDefaults(): JsonObject = client.post("${config.restUrl}/rpc/gaga_get_chat_defaults") {
+        auth(); contentType(ContentType.Application.Json); setBody(buildJsonObject {})
+    }.body()
+
+    suspend fun saveChatDefaults(patch: JsonObject): JsonObject =
+        client.post("${config.restUrl}/rpc/gaga_save_chat_defaults") {
+            auth(); contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("p_defaults", patch) })
+        }.body()
+
     suspend fun validateIncomingCall(callId: String, callerId: String? = null): Boolean =
         client.post("${config.restUrl}/rpc/gaga_validate_call") {
             auth(); contentType(ContentType.Application.Json)

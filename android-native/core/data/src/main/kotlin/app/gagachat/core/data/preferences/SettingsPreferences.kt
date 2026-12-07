@@ -97,7 +97,7 @@ class SettingsPreferences @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sessionStore: SessionStore,
     private val restApi: SupabaseRestApi,
-) : AccountPrivacyController {
+) : AccountPrivacyController, ChatDefaultsController {
     private val privacyJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private fun privacyKey(id: String) = stringPreferencesKey("privacy_account_$id")
     private val privacyOwnerKey = stringPreferencesKey("privacy_active_account")
@@ -126,6 +126,19 @@ class SettingsPreferences @Inject constructor(
             it[privacyOwnerKey] = id
             it[privacyKey(id)] = privacyJson.encodeToString(policy)
         }
+    }
+
+    /**
+     * Account-wide chat defaults live on the server because the
+     * `trg_messages_disappearing_default` trigger reads them when stamping
+     * `messages.expires_at`. Reading them back lets a second device (or a fresh
+     * install) show the retention window the backend is actually applying.
+     */
+    override suspend fun readChatDefaults(): JsonObject = restApi.getChatDefaults()
+
+    override suspend fun saveChatDefaults(patch: JsonObject): JsonObject {
+        sessionStore.userId() ?: error("Sign in to change chat defaults")
+        return restApi.saveChatDefaults(patch)
     }
 
     /**

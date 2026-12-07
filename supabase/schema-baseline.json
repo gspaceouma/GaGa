@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "description": "Tables that supabase/migrations references but never creates. They were created directly against the hosted project before migrations were adopted. This file is the recorded baseline for android-native/ci/check_schema_coverage.py --strict, so new drift fails CI while the existing gap is tracked. Regenerate after capturing the real schema with `supabase db dump --schema public`.",
+  "captureCommand": "supabase db dump --schema public -f supabase/schema/baseline.sql",
+  "unversioned": [
+    {
+      "table": "blocked_users",
+      "note": "Block list enforced by RLS."
+    },
+    {
+      "table": "call_history",
+      "note": "Call log rows."
+    },
+    {
+      "table": "call_signaling",
+      "note": "WebRTC signalling envelopes."
+    },
+    {
+      "table": "chats",
+      "note": "Core conversation table. Joined by nearly every chat RPC; never created in version control."
+    },
+    {
+      "table": "device_tokens",
+      "note": "FCM registration tokens."
+    },
+    {
+      "table": "friend_requests",
+      "note": "Pending friend requests."
+    },
+    {
+      "table": "friendships",
+      "note": "Accepted friend graph."
+    },
+    {
+      "table": "group_members",
+      "note": "Group membership and roles."
+    },
+    {
+      "table": "groups",
+      "note": "Group chat container; circle_type added by a later migration."
+    },
+    {
+      "table": "live_stream_signals",
+      "note": "Live stream signalling."
+    },
+    {
+      "table": "live_streams",
+      "note": "Live stream registry."
+    },
+    {
+      "table": "messages",
+      "note": "Core message table. Only altered by migrations (expires_at, read_at, delivered_at, pins)."
+    },
+    {
+      "table": "notifications",
+      "note": "In-app notification inbox."
+    },
+    {
+      "table": "per_chat_preferences_legacy",
+      "note": "Superseded by chat_user_settings; retained for migration history."
+    },
+    {
+      "table": "presence",
+      "note": "Online/last-seen presence."
+    },
+    {
+      "table": "profiles",
+      "note": "Public profile projection used by discovery, RLS and contact cards."
+    },
+    {
+      "table": "public_profiles",
+      "note": "Discovery-safe projection over profiles."
+    },
+    {
+      "table": "qr_sessions",
+      "note": "QR add-contact sessions."
+    },
+    {
+      "table": "reports",
+      "note": "Abuse report records."
+    },
+    {
+      "table": "saved_messages",
+      "note": "Starred/saved messages."
+    },
+    {
+      "table": "subscriptions",
+      "note": "Premium subscription state."
+    },
+    {
+      "table": "typing",
+      "note": "Ephemeral typing indicators (realtime)."
+    },
+    {
+      "table": "user_reports",
+      "note": "Per-user report aggregate."
+    },
+    {
+      "table": "users",
+      "note": "Legacy account table predating auth.users adoption."
+    },
+    {
+      "table": "voice_room_signals",
+      "note": "Voice room signalling."
+    },
+    {
+      "table": "voice_rooms",
+      "note": "Voice room registry."
+    },
+    {
+      "table": "wallets",
+      "note": "Wallet balance rows."
+    }
+  ]
+}

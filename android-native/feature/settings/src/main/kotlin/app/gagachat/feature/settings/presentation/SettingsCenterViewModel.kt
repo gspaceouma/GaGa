@@ -57,6 +57,9 @@ class SettingsCenterViewModel @Inject constructor(
         // discovery/typing/recommendation rows reflect what the backend is
         // actually enforcing (Master Spec §8 — Backend Enforcement).
         viewModelScope.launch { facade.seedDiscoveryFromServer() }
+        // Same treatment for account-wide chat defaults: the server owns the
+        // disappearing-message window, so mirror it into the local store.
+        viewModelScope.launch { facade.seedChatDefaultsFromServer() }
     }
 
     /**
@@ -104,7 +107,21 @@ class SettingsCenterViewModel @Inject constructor(
             _saveError.value = "This setting is planned and is not active yet."
             return
         }
-        viewModelScope.launch { prefs.setChoice(key, value) }
+        viewModelScope.launch {
+            try {
+                // Backend-enforced controls must go through the facade; writing
+                // them to the device store alone would be cosmetic.
+                if (key == SettingsCenterPreferences.KEY_DISAPPEARING_DEFAULT) {
+                    facade.setDisappearingDefault(value)
+                } else {
+                    prefs.setChoice(key, value)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _saveError.value = "Could not save this setting. Check your connection and retry."
+            }
+        }
     }
 
     /** "Reset selected preferences" — returns every expansion control to default. */

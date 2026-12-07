@@ -31,6 +31,7 @@ import app.gagachat.core.data.repository.DefaultSavedPlacesRepository
 import app.gagachat.core.data.repository.UserRepository
 import app.gagachat.core.data.repository.WalletRepository
 import app.gagachat.core.data.preferences.AccountPrivacyController
+import app.gagachat.core.data.preferences.ChatDefaultsController
 import app.gagachat.core.data.preferences.ExpandedSettingsPreferences
 import app.gagachat.core.data.security.DefaultPlayIntegrityRepository
 import app.gagachat.core.data.security.PlayIntegrityRepository
@@ -122,6 +123,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindAccountPrivacyController(impl: SettingsPreferences): AccountPrivacyController
+
+    @Binds
+    abstract fun bindChatDefaultsController(impl: SettingsPreferences): ChatDefaultsController
 
     @Binds
     @Singleton

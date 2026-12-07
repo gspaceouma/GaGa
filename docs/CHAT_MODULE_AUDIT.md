@@ -13,14 +13,14 @@ The Chat module is **substantially more complete than the roadmap's "0/31" check
 
 The single most important structural finding is that the app is **not** missing a chat engine — it has a mature one. `MessageRepository` implements an idempotent, local-first outbox with `localId` / `clientMessageId` / `serverMessageId` triple-keying, a `SCHEDULED` state with a durable `outboxScheduler`, edit/delete/pin/forward, reactions, and server-side full-history search. `RealtimeCoordinator` subscribes to six tables and applies INSERT/UPDATE/DELETE deltas straight into Room, with the periodic sync workers as the safety net. `CallSignalingCoordinator` runs WebRTC signalling over a Supabase broadcast channel deliberately kept off the Postgres stream. None of that needs rebuilding.
 
-What is genuinely absent is a specific and identifiable list: **@-mentions, voice-message transcription, group events, group announcements, adding a participant to a live call, and disappearing-message TTL**. Those five are real gaps with no partial implementation anywhere in the tree.
+What is genuinely absent is a specific and identifiable list: **@-mentions, voice-message transcription, group events, group announcements, and adding a participant to a live call**. Those five are real gaps with no partial implementation anywhere in the tree. Disappearing messages were initially listed here too, but the evidence contradicts that: the server half is complete and the client write path has since been added (see the correction note below).
 
 Two audit assumptions were **corrected by evidence** during this pass and should be noted because they change the plan:
 
 - **OCR is built.** `feature/chat/build.gradle.kts` pulls `com.google.mlkit:text-recognition:16.0.1` and `text-recognition-chinese:16.0.1`; `DocumentTranslationDialog` renders and OCRs up to `MAX_PAGES` pages locally, and `DocumentScanReviewDialog` warns about Bengali script coverage. This is not a "must build" item.
 - **Abuse reporting is built.** `SupabaseRestApi.reportChatUser()` calls the `gaga_report_chat_user` RPC and `ChatInfoViewModel` invokes it. There is no `abuse_reports` table, but the RPC exists server-side, so the feature is functional through a different storage path than the roadmap assumed.
 
-The second structural finding is a **live-vs-repository schema drift** that must be resolved before any migration work: `conversations` and `messages` — the two tables the entire chat module depends on — are **not created by any file in `supabase/migrations/`**. Only `20261007105723_chat_hidden_sync.sql` even references `conversations`, and it alters rather than creates. Those tables exist in the live project but not in version control. Any new migration that touches them will fail on a fresh environment, and no one can currently rebuild the database from the repo.
+The second structural finding is a **live-vs-repository schema drift** that must be resolved before any migration work: `chats` and `messages` — the two tables the entire chat module depends on — are **not created by any file in `supabase/migrations/`**. The client table is `chats`, not `conversations`; `ConversationRow` is only the DTO name. `20261007105723_chat_hidden_sync.sql` joins `public.chats`, and the `messages` migrations only `alter` it. Those tables exist in the live project but not in version control, so a fresh environment cannot run the chat module. `android-native/ci/check_schema_coverage.py` now records the exact set (27 tables) in `supabase/schema-baseline.json` and fails CI on any new drift; see `docs/SCHEMA_BASELINE.md` for the capture procedure.
 
 The third finding concerns hosting, which the user asked to migrate. That work is **done in code** and is described in §6. It is safe and reversible: `https://oumaga-chat-app.web.app` is now canonical everywhere, and every host allow-list retains `gagachat.app` as a fallback so links already in the wild keep resolving.
 
@@ -106,7 +106,7 @@ Status legend: **[W]** verified working · **[P]** exists but needs development/
 | Forwarding metadata display | **P** | `forwardedFrom` stored; no "Forwarded" chip |
 | In-chat translation of a bubble | **P** | `TranslateDialog` + `TranslateViewModel` exist; per-bubble action not wired |
 | @-mentions in messages | **B** | Zero mention handling in `MessageComposer`/`ChatViewModel`; only `NotificationCategory.MENTIONS` classifies incoming kinds |
-| Disappearing messages (TTL) | **B** | No TTL field on `Conversation`; `chats.disappearingDefault` is `SettingsStatus.PLANNED` with "No production consumer yet" |
+| Disappearing messages (TTL) | **W** | Server-enforced: `messages.expires_at` + `trg_messages_disappearing_default` + `gaga_cleanup_expired_messages()`. Client write path added via `gaga_save_chat_defaults`; `chats.disappearingDefault` is now `SettingsStatus.LIVE`. Remaining: per-chat override UI |
 | Message threads / replies-as-thread | **B** | Only flat quote-reply |
 
 ### 3.3 Composer — F049–F062
@@ -363,11 +363,11 @@ Deliberately **not** changed: `mailto:` addresses (`support@gagachat.app`, `priv
 
 **Proposed but absent:** `abuse_reports`, `message_drafts`, `disappearing_settings`, `group_polls`, `poll_votes`, `group_events`, `live_location_sessions`, `live_location_updates`, `message_bookmarks`, `message_schedules`, `translations`, `translation_jobs`, `voice_messages`, `media_uploads`.
 
-**Critical drift:** `conversations` and `messages` are **not created by any migration**. Only `20261007105723_chat_hidden_sync.sql` references `conversations`, and it alters. These two tables exist in the live project but are unversioned. This must be fixed before any schema work — capture the live definitions into a baseline migration.
+**Critical drift:** `chats` and `messages` are **not created by any migration**. `20261007105723_chat_hidden_sync.sql` joins `public.chats`, and the `messages` migrations only `alter` it. These tables exist in the live project but are unversioned. `check_schema_coverage.py` now enumerates all 27 such tables and fails CI on new drift; capturing the real definitions is documented in `docs/SCHEMA_BASELINE.md`.
 
 ### 7.2 API surface
 
-226 call sites across `SupabaseRestApi`, `SupabaseStorageApi`, `SupabaseAuthApi`, `TranslateApi`, `SafetyApi`, `SplitBillApi`, `ChinaShopApi`, `DailyLifeApi`, `ViewOncePhotoApi`, `LinkPreviewFetcher`, `PlayIntegrityApi`. Chat-relevant RPCs: `gaga_route_text`, `gaga_message_requests`, `gaga_report_chat_user`, `gaga_session_active`, `gaga_account_sessions`, plus atomic group RPCs (`createGroupAtomic`, `updateGroupAtomic`, `addGroupMemberAtomic`, `removeGroupMemberAtomic`, `deleteGroupAtomic`). REST tables cover conversations, messages, chat_reads, calls, blocks, groups, notifications.
+226 call sites across `SupabaseRestApi`, `SupabaseStorageApi`, `SupabaseAuthApi`, `TranslateApi`, `SafetyApi`, `SplitBillApi`, `ChinaShopApi`, `DailyLifeApi`, `ViewOncePhotoApi`, `LinkPreviewFetcher`, `PlayIntegrityApi`. Chat-relevant RPCs: `gaga_route_text`, `gaga_message_requests`, `gaga_report_chat_user`, `gaga_session_active`, `gaga_account_sessions`, plus atomic group RPCs (`createGroupAtomic`, `updateGroupAtomic`, `addGroupMemberAtomic`, `removeGroupMemberAtomic`, `deleteGroupAtomic`). REST tables cover `chats`, `messages`, `chat_reads`, calls, blocks, groups and notifications.
 
 ### 7.3 Realtime
 
@@ -383,11 +383,11 @@ The roadmap's ten phases are sound; this is how they land on the actual tree.
 
 **Phase 0 — Audit.** This document. Complete.
 
-**Phase 1 — Truth and hygiene (1 sprint).** Fix the schema drift by capturing `conversations`/`messages` into a baseline migration. Regenerate `android.json` for 2.10.0. Resolve the 102 `PLANNED` settings effects — either implement or remove the rows so the Settings Truth CI guard stays green. Delete or wire `MoreScreen`. **No new features.**
+**Phase 1 — Truth and hygiene (1 sprint).** Make the schema drift measurable: `check_schema_coverage.py` + `supabase/schema-baseline.json` now record the 27 unversioned tables and fail CI on new drift, and `docs/SCHEMA_BASELINE.md` documents the `supabase db dump` capture. Wire the disappearing-message client write path so the Settings Center toggle is no longer cosmetic. Regenerate `android.json` for 2.10.0 through the release pipeline (it is generated from a signed APK, not hand-edited). Resolve the remaining `PLANNED` settings effects. Delete or wire `MoreScreen`. **No new features.**
 
 **Phase 2 — Chat core hardening (1–2 sprints).** `chat-core` branch. Close the [P] items in F021–F048: per-bubble translate action, message info sheet, jump-to-message, forwarded chip, star-from-bubble. All of these are UI over data that already exists — the cheapest wins in the audit.
 
-**Phase 3 — Mentions and disappearing messages (1 sprint).** `chat-core`. The two biggest genuine gaps in the core loop. Mentions need a composer autocomplete, a `mentions` array on the message payload, and a producer for the existing `NotificationCategory.MENTIONS` classifier. Disappearing messages need a TTL column, a per-chat setting, and a sweep job.
+**Phase 3 — Mentions and per-chat disappearing overrides (1 sprint).** `chat-core`. Mentions need a composer autocomplete, a `mentions` array on the message payload, and a producer for the existing `NotificationCategory.MENTIONS` classifier. Disappearing messages already have the TTL column, the insert trigger and the cleanup job; what remains is the per-chat override UI writing to `chat_user_settings`, layered over the account-wide default.
 
 **Phase 4 — Media and voice (1–2 sprints).** `chat-media`, `chat-voice`. Bengali OCR, audio-file player, media auto-download policy, cache eviction. Voice transcription is the one net-new build here.
 
@@ -407,7 +407,7 @@ Module branches already have substantial implementation: `chat-core` (high), `ch
 
 ## 9. Risk register
 
-1. **Schema drift blocks everything.** Until `conversations`/`messages` are versioned, no migration can be tested on a clean database. Fix first.
+1. **Schema drift blocks everything.** Until `chats`/`messages` are versioned, no migration can be tested on a clean database. The drift is now measured and regression-guarded; capturing the baseline is the next step.
 2. **Stale update manifest.** 2.9.x users are told they are current. Fix in Phase 1.
 3. **102 PLANNED settings.** Each is a promise the app cannot keep. The Settings Truth guard exists precisely to prevent this drifting further; the backlog is now large enough to be user-visible.
 4. **Feature flags all off.** `PlayIntegrityRepository` has all five `ENFORCE_*` false; `WalletFeatureFlags` all false. Chat work is unaffected, but release readiness is.
@@ -420,4 +420,77 @@ Module branches already have substantial implementation: `chat-core` (high), `ch
 
 The roadmap's "0/31" checklist understates reality by a wide margin. Frontend is not 0/11 — the chat surface is roughly 61% complete with real backend wiring. The accurate framing is: **the engine is built; the gaps are a named list of five core features plus a large groups build-out, and the blocking work is schema hygiene, not feature work.**
 
-Recommended first commit after this audit is **not** a feature. It is the baseline migration that puts `conversations` and `messages` under version control, plus the regenerated 2.10.0 update manifest. Everything else is built on that foundation.
+Recommended first commit after this audit is **not** a feature. It is the schema-coverage guard and recorded baseline that make the `chats`/`messages` gap visible and stop it growing, plus the disappearing-message client write path. Everything else is built on that foundation.
+
+---
+
+## 11. Phase 1 implementation log
+
+This section records what was actually built against the Phase 1 plan, so the
+document stays a truthful account of the repository rather than a plan.
+
+### 11.1 Disappearing messages — client write path (done)
+
+The audit's original "must build" classification was wrong about the server and
+right about the client. The server half was already complete in
+`20261206000100_consolidate_duplicate_state.sql` (D9):
+
+- `messages.expires_at` column,
+- `gaga_private.disappearing_interval(text)` mapping UI tokens to intervals,
+- `gaga_private.apply_disappearing_default()` + `trg_messages_disappearing_default`
+  stamping `expires_at` on insert from
+  `chat_preferences.defaults->>'disappearingDefault'` for the sender,
+- `public.gaga_cleanup_expired_messages()` soft-deleting expired rows.
+
+The client half was missing entirely. `chats.disappearingDefault` wrote the
+choice to a local DataStore and nothing else, so `chat_preferences` was never
+written, the trigger always read `NULL`, and **no message ever expired**. The
+toggle was cosmetic.
+
+Added:
+
+| Layer | File | What it does |
+| --- | --- | --- |
+| Migration | `supabase/migrations/20261208120000_chat_defaults_sync.sql` | `gaga_get_chat_defaults()` / `gaga_save_chat_defaults(jsonb)`; validates keys and the four allowed tokens, merges into `chat_preferences.defaults` |
+| Network | `SupabaseRestApi.getChatDefaults()` / `saveChatDefaults()` | RPC calls |
+| Seam | `ChatDefaultsController` | Lets `SettingsCenterPreferences` be unit-tested without a network, mirroring `AccountPrivacyController` |
+| Implementation | `SettingsPreferences` | Implements the seam; refuses writes when signed out |
+| Facade | `SettingsCenterPreferences.setDisappearingDefault()` / `seedChatDefaultsFromServer()` | Optimistic local write with rollback on RPC failure; seeds the authoritative value on sign-in |
+| ViewModel | `SettingsCenterViewModel` | Routes the choice row through the facade; seeds on init |
+| Registry | `SettingsEffects` | `chats.disappearingDefault` flipped `PLANNED` → `LIVE` with a real consumer |
+
+The local store key (`chats.disappearingDefault`) and the server key
+(`disappearingDefault`) are deliberately separate constants: the UI reads the
+former, the trigger reads the latter, and conflating them was the original bug.
+
+### 11.2 Schema drift — measured and regression-guarded (done)
+
+`public.chats` and `public.messages` are still not created by any migration.
+Rather than invent a `create table` that would diverge from production, the gap
+is now:
+
+- **enumerated** by `android-native/ci/check_schema_coverage.py` (27 tables),
+- **recorded** in `supabase/schema-baseline.json` with a note per table,
+- **guarded** — `--strict` fails CI when a *new* unversioned table appears,
+- **documented** in `docs/SCHEMA_BASELINE.md`, including the
+  `supabase db dump --schema public` capture procedure that retires the baseline.
+
+### 11.3 SEO and Search Console (done)
+
+- Both verification tokens are emitted from every indexable page, and
+  `google5c5c7934b5445edd.html` is served for the URL-prefix property.
+- The two ad-hoc JSON-LD blocks were replaced by one `@graph`
+  (`Organization` / `WebSite` / `SoftwareApplication`, cross-linked by `@id`).
+- `aggregateRating` and `review` are deliberately absent. That omission is the
+  fix for the two Search Console errors: a Software App rich result with an
+  `offers`/rating claim but no genuine reviews is invalid.
+- `sitemap.xml` carries `<lastmod>` for all five URLs.
+- `hosting/tests/test_seo.py` was updated from the suspended `gagachat.app`
+  host to the canonical Firebase host and now asserts both tokens, the
+  `@graph` cross-links, the absence of fake ratings, and the verification file.
+
+The DNS CNAME (`hr7d5bawfy5q` → `gv-tgjdgxor5pzksl.dv.googlehosted.com`) and the
+DNS TXT token cannot be applied to `web.app` or `firebaseapp.com`: Google owns
+those zones, so there is no DNS record to create. They become actionable only
+when a custom domain is attached again. `docs/DNS_AND_SEARCH_CONSOLE.md` records
+this and the exact records to add.
