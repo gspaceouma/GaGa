@@ -23,11 +23,11 @@ The public positioning is **GaGa Chat — an Android messaging app for private c
 
 The sitemap intentionally contains only canonical public pages:
 
-- https://gagachat.app/
-- https://gagachat.app/download
-- https://gagachat.app/privacy
-- https://gagachat.app/terms
-- https://gagachat.app/delete-account
+- https://oumaga-chat-app.web.app/
+- https://oumaga-chat-app.web.app/download
+- https://oumaga-chat-app.web.app/privacy
+- https://oumaga-chat-app.web.app/terms
+- https://oumaga-chat-app.web.app/delete-account
 
 Do not add private chat, call, profile or app deep-link URLs to the sitemap. The app-link fallback at `/open` should remain noindex.
 
@@ -55,12 +55,12 @@ No deployment has been performed by this branch.
 
 ## Post-deployment checklist
 
-1. Open https://gagachat.app/ and verify HTTP 200, rendered content, the canonical URL and the Google verification meta tag in the page source.
-2. Open https://gagachat.app/download and verify the current download version, canonical URL, APK link and SHA-256 information.
-3. Verify https://gagachat.app/robots.txt and https://gagachat.app/sitemap.xml return successfully; confirm the sitemap contains exactly the five public URLs above.
+1. Open https://oumaga-chat-app.web.app/ and verify HTTP 200, rendered content, the canonical URL and the Google verification meta tag in the page source.
+2. Open https://oumaga-chat-app.web.app/download and verify the current download version, canonical URL, APK link and SHA-256 information.
+3. Verify https://oumaga-chat-app.web.app/robots.txt and https://oumaga-chat-app.web.app/sitemap.xml return successfully; confirm the sitemap contains exactly the five public URLs above.
 4. Test clean-URL redirects for `/download.html`, `/privacy.html`, `/terms.html` and `/delete-account.html`.
-5. In the **URL-prefix** Search Console property `https://gagachat.app/`, use the HTML-tag verification method and confirm ownership. A Domain property requires DNS TXT verification; the HTML tag alone does not verify it.
-6. Submit `https://gagachat.app/sitemap.xml` in Search Console and inspect the homepage and download page. Request indexing for canonical public pages only. Google controls indexing and ranking.
+5. In the **URL-prefix** Search Console property `https://oumaga-chat-app.web.app/`, use the HTML-tag verification method and confirm ownership. A Domain property requires DNS TXT verification; the HTML tag alone does not verify it.
+6. Submit `https://oumaga-chat-app.web.app/sitemap.xml` in Search Console and inspect the homepage and download page. Request indexing for canonical public pages only. Google controls indexing and ranking.
 7. Check mobile rendering, accessibility, social-card image loading, HTTPS, Core Web Vitals and structured data with live tools.
 8. Monitor branded searches for `GaGa Chat`, `GaGa Chat Android`, `GaGa messaging app` and relevant feature queries. Do not promise a ranking position or removal of unrelated apps from search results.
 

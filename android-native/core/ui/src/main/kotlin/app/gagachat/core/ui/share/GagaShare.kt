@@ -16,9 +16,9 @@ import android.net.Uri
  *
  * Shared links use `https://oumaga-chat-app.web.app/profile/<userId>`, which is
  * exactly the form [app.gagachat.push.DeepLinkRouter] resolves and the same
- * payload the QR encodes. The custom domain `gagachat.app` is suspended, so the
- * Firebase Hosting default domain is canonical; the router still accepts the
- * legacy host so previously shared links keep working. Earlier screens shared
+ * payload the QR encodes. The Firebase Hosting default domain is the single
+ * canonical origin; the former custom domain has been removed from the product
+ * entirely, so nothing mints or resolves it any more. Earlier screens shared
  * `.../u/<username>`, which the router did not recognise, so recipients landed
  * on a dead page. That form is gone.
  */

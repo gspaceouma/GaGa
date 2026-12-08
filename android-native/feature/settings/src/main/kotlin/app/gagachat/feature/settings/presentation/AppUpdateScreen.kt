@@ -126,7 +126,7 @@ fun AppUpdateScreen(
                         Text(
                             text = when {
                                 update.channel == GaGaUpdate.CHANNEL_PLAY ->
-                                    "Google Play securely manages installation and updates."
+                                    "Your app store manages installation and updates."
                                 update.requiresFreshInstall ->
                                     "This build is signed with a new GaGa certificate, so Android cannot install it over the version you have. Download it, then uninstall GaGa and install the download to finish. Your chats live on GaGa's servers and return when you sign in again; anything stored only on this device (drafts, downloaded media, local settings) will be cleared."
                                 else ->
@@ -140,8 +140,7 @@ fun AppUpdateScreen(
                         )
                         Spacer(Modifier.height(GagaDimens.space8))
                         GagaPrimaryButton(
-                            text = if (update.channel == GaGaUpdate.CHANNEL_PLAY)
-                                "Open Google Play" else "Open official download",
+                            text = "Open official download",
                             leadingIcon = Icons.Outlined.Download,
                             modifier = Modifier.padding(horizontal = GagaDimens.space16),
                             onClick = {

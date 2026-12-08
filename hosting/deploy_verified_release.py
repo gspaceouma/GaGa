@@ -17,12 +17,11 @@ from release_policy import validate_manifest
 ROOT = Path(__file__).resolve().parents[1]
 API = 'https://firebasehosting.googleapis.com/v1beta1/'
 
-# Hosts that serve this Hosting tree, in the order the client tries them. The
-# custom domain is canonical but may be unresolvable; the Firebase default
-# domain is the same deployment. Kept in step with AppUpdateRepository.MANIFEST_URLS.
+# Hosts that serve this Hosting tree. Only the Firebase default domain remains:
+# the former custom domain has been removed from the product and no longer
+# resolves. Kept in step with AppUpdateRepository.MANIFEST_URLS.
 LIVE_MANIFEST_URLS = (
     'https://oumaga-chat-app.web.app/app-updates/android.json',
-    'https://gagachat.app/app-updates/android.json',
 )
 
 
@@ -95,7 +94,7 @@ def deploy(publish=False, receipt=None):
             play_pin = json.loads((ROOT / 'android-native/ci/release-signing-public.json').read_text())['sha256']
             certs = re.findall(r'SHA256:\s*([0-9A-Fa-f:]+)', certificate)
             assert len(certs) == 1 and certs[0].replace(':', '').lower() == play_pin
-    # Rollback guard. It used to read only https://gagachat.app, which currently
+    # Rollback guard. It used to read only the retired custom domain, which
     # publishes no A/AAAA record, so every deploy died with a URLError before it
     # could publish anything. Read every host that serves this tree and compare
     # against the highest version seen, so a stale copy on one host can never

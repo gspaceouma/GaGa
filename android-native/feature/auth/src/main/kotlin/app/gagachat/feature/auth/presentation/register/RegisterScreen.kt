@@ -56,7 +56,7 @@ fun RegisterRoute(
     val scope = rememberCoroutineScope()
     fun openLegal(url: String) {
         if (runCatching { legalLinks.openUri(url) }.isFailure) scope.launch {
-            snackbarHostState.showSnackbar("Could not open the link. Visit gagachat.app for our policies.")
+            snackbarHostState.showSnackbar("Could not open the link. Visit oumaga-chat-app.web.app for our policies.")
         }
     }
 
@@ -173,8 +173,8 @@ fun RegisterRoute(
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 // Legal pages live on the canonical hosting host, not the
-                // suspended `gagachat.app` custom domain, so the links resolve
-                // for every user who taps them during sign-up.
+                // retired custom domain, so the links resolve for every user
+                // who taps them during sign-up.
                 GagaTextButton(
                     text = "Terms",
                     onClick = { openLegal("${SupabaseConfig.SITE_URL}/terms") },

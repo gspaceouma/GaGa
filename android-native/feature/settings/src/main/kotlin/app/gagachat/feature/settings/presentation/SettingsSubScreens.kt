@@ -719,12 +719,12 @@ fun AboutSettingsScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
             )
             GagaDivider()
             GagaSettingsRow(
-                title = "Rate GaGa Chat",
-                subtitle = "Leave a review on Google Play",
+                title = "Get the latest GaGa",
+                subtitle = "Open the official download page",
                 leadingIcon = Icons.Filled.Star,
                 leadingIconTint = MaterialTheme.colorScheme.primary,
                     leadingIconContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                onClick = { openPlayStore(context) },
+                onClick = { openDownloadPage(context) },
             )
             GagaDivider()
             GagaSettingsRow(
@@ -805,16 +805,20 @@ private fun copyToClipboard(context: Context, label: String, text: String) {
     }
 }
 
-/** Opens the GaGa Chat Play Store listing (falls back to the web listing). */
-private fun openPlayStore(context: Context) {
-    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${context.packageName}"))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val web = Intent(
-        Intent.ACTION_VIEW,
-        Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}"),
-    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(market) }
-        .onFailure { runCatching { context.startActivity(web) } }
+/**
+ * Opens the official GaGa download page.
+ *
+ * This used to launch the Play Store listing, which does not exist, so the row
+ * silently did nothing. The Firebase Hosting download page is the real install
+ * surface and always carries the newest verified build.
+ */
+private fun openDownloadPage(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://oumaga-chat-app.web.app/download"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 }
 
 /**

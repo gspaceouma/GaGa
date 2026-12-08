@@ -53,14 +53,16 @@ class AppUpdateVersionTest {
     // ---- Manifest discovery ----
 
     /**
-     * `gagachat.app` currently publishes no A/AAAA record, so a client that
-     * only tried the canonical URL would never reach the update server. The
-     * fallback keeps the updater working until DNS is pointed at Firebase.
+     * The updater must trust exactly one origin. The former custom domain was
+     * removed from the product after it stopped resolving: keeping it as a
+     * fallback only delayed the real failure on every check.
      */
-    @Test fun manifestIsReachableThroughAFirstPartyFallback() {
-        assertTrue(AppUpdateRepository.MANIFEST_URLS.size >= 2)
-        assertEquals(AppUpdateRepository.MANIFEST_URL, AppUpdateRepository.MANIFEST_URLS.first())
-        assertTrue(AppUpdateRepository.MANIFEST_URLS.contains("https://oumaga-chat-app.web.app/app-updates/android.json"))
+    @Test fun manifestIsServedFromTheSingleCanonicalOrigin() {
+        assertEquals(listOf(AppUpdateRepository.MANIFEST_URL), AppUpdateRepository.MANIFEST_URLS)
+        assertEquals(
+            "https://oumaga-chat-app.web.app/app-updates/android.json",
+            AppUpdateRepository.MANIFEST_URL,
+        )
     }
 
     @Test fun everyManifestLocationIsHttpsOnTheSamePath() {
@@ -84,11 +86,11 @@ class AppUpdateVersionTest {
     @Test fun mutableDownloadAliasIsNeverInAppInstallable() {
         val update = update(
             channel = GaGaUpdate.CHANNEL_APK,
-            url = "https://gagachat.app/downloads/gaga-latest.apk",
+            url = "https://oumaga-chat-app.web.app/downloads/gaga-latest.apk",
         )
         assertFalse(update.isInAppInstallable)
-        assertTrue(GaGaUpdate.isMutableDownloadAlias("https://gagachat.app/downloads/gaga-latest.apk"))
-        assertTrue(GaGaUpdate.isMutableDownloadAlias("https://gagachat.app/downloads/gaga-latest-consolidated.apk"))
+        assertTrue(GaGaUpdate.isMutableDownloadAlias("https://oumaga-chat-app.web.app/downloads/gaga-latest.apk"))
+        assertTrue(GaGaUpdate.isMutableDownloadAlias("https://oumaga-chat-app.web.app/downloads/gaga-latest-consolidated.apk"))
     }
 
     @Test fun immutableReleaseUrlIsNotAMutableAlias() {
@@ -119,7 +121,7 @@ class AppUpdateVersionTest {
     }
 
     @Test fun insecureApkUrlIsNotInAppInstallable() {
-        val update = update(channel = GaGaUpdate.CHANNEL_APK, url = "http://gagachat.app/downloads/gaga-latest.apk")
+        val update = update(channel = GaGaUpdate.CHANNEL_APK, url = "http://oumaga-chat-app.web.app/downloads/gaga-latest.apk")
         assertFalse(update.isInAppInstallable)
     }
 
@@ -165,7 +167,7 @@ class AppUpdateVersionTest {
 
     @Test fun githubReleasesPageIsAnAllowedDestination() {
         // Regression: the update screen used to accept only play.google.com and
-        // gagachat.app, so the APK fallback button did nothing at all.
+        // the retired custom domain, so the APK fallback button did nothing at all.
         assertTrue(AppUpdateRepository.isAllowedDestination("https://github.com/gspaceouma/GaGa/releases/latest"))
         assertTrue(
             AppUpdateRepository.isAllowedDestination(
@@ -191,8 +193,14 @@ class AppUpdateVersionTest {
 
     @Test fun firstPartyDestinationsAreAllowed() {
         assertTrue(AppUpdateRepository.isAllowedDestination("https://play.google.com/store/apps/details?id=gagachat.app"))
-        assertTrue(AppUpdateRepository.isAllowedDestination("https://gagachat.app/download.html"))
-        assertTrue(AppUpdateRepository.isAllowedDestination("https://www.gagachat.app/download.html"))
+        assertTrue(AppUpdateRepository.isAllowedDestination("https://oumaga-chat-app.web.app/download"))
+    }
+
+    @Test fun retiredCustomDomainIsNoLongerAnAllowedDestination() {
+        // The custom domain was removed from the product; nothing may hand a
+        // browser to it again, even if an old manifest still names it.
+        assertFalse(AppUpdateRepository.isAllowedDestination("https://gagachat.app/download.html"))
+        assertFalse(AppUpdateRepository.isAllowedDestination("https://www.gagachat.app/download.html"))
     }
 
     @Test fun lookalikeAndThirdPartyDestinationsAreRejected() {
@@ -205,9 +213,14 @@ class AppUpdateVersionTest {
     // ---- Download host allow-list ----
 
     @Test fun firstPartyHostsAreAllowed() {
-        assertTrue(AppUpdateDownloader.isAllowedHost("gagachat.app"))
-        assertTrue(AppUpdateDownloader.isAllowedHost("www.gagachat.app"))
+        assertTrue(AppUpdateDownloader.isAllowedHost("oumaga-chat-app.web.app"))
+        assertTrue(AppUpdateDownloader.isAllowedHost("oumaga-chat-app.firebaseapp.com"))
         assertTrue(AppUpdateDownloader.isAllowedHost("oumagachat.web.app"))
+    }
+
+    @Test fun retiredCustomDomainIsNoLongerAnAllowedHost() {
+        assertFalse(AppUpdateDownloader.isAllowedHost("gagachat.app"))
+        assertFalse(AppUpdateDownloader.isAllowedHost("www.gagachat.app"))
     }
 
     @Test fun releaseStorageIsLimitedToOurExactSupabaseProject() {
@@ -230,7 +243,7 @@ class AppUpdateVersionTest {
     }
 
     @Test fun hostCheckIsCaseInsensitive() {
-        assertTrue(AppUpdateDownloader.isAllowedHost("GaGaChat.App"))
+        assertTrue(AppUpdateDownloader.isAllowedHost("Oumaga-Chat-App.Web.App"))
     }
 
     // ---- Download progress ----

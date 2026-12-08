@@ -16,8 +16,11 @@ class PlayUpdatePolicyTests(unittest.TestCase):
     def test_screen_opens_trusted_destination_instead_of_sideloading(self):
         screen = (ROOT / 'feature/settings/src/main/kotlin/app/gagachat/feature/settings/presentation/AppUpdateScreen.kt').read_text()
         vm = (ROOT / 'feature/settings/src/main/kotlin/app/gagachat/feature/settings/presentation/AppUpdateViewModel.kt').read_text()
-        self.assertIn('Open Google Play', screen)
+        # GaGa has no Play listing, so both channels resolve to the one
+        # install surface that exists: the Firebase Hosting download page.
         self.assertIn('Open official download', screen)
+        self.assertNotIn('Open Google Play', screen)
+        self.assertNotIn('play.google.com', screen)
         self.assertIn('update.destination', screen)
         self.assertNotIn('downloadAndInstall', screen)
         self.assertNotIn('ApkInstaller', vm)

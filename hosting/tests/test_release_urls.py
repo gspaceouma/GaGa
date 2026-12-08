@@ -109,7 +109,7 @@ class FirebaseReleasePathsTest(unittest.TestCase):
     def test_checked_in_manifest_never_advertises_a_mutable_alias(self):
         """The registry must name the exact bytes, not a moving redirect.
 
-        `https://gagachat.app/downloads/gaga-latest.apk` was in this file once.
+        `https://oumaga-chat-app.web.app/downloads/gaga-latest.apk` was in this file once.
         It resolves through a redirect that still pointed at the *previous*
         release, so every client was offered a binary whose hash did not match
         the manifest, and the privacy gate rejected it. An immutable URL is the
@@ -132,8 +132,8 @@ class FirebaseReleasePathsTest(unittest.TestCase):
     def test_mutable_download_alias_is_rejected_outright(self):
         version = "2.9.0"
         for alias in [
-            "https://gagachat.app/downloads/gaga-latest.apk",
-            "https://gagachat.app/downloads/releases/2.9.0/GaGa-2.9.0-release.apk",
+            "https://oumaga-chat-app.web.app/downloads/gaga-latest.apk",
+            "https://oumaga-chat-app.web.app/downloads/releases/2.9.0/GaGa-2.9.0-release.apk",
         ]:
             with self.subTest(url=alias), self.assertRaises(ValueError):
                 validate_artifact_url(alias, version, "apk")

@@ -225,7 +225,7 @@ internal fun emailSupport(context: Context) {
     runCatching { context.startActivity(intent) }
 }
 
-internal const val SUPPORT_EMAIL = "support@gagachat.app"
+internal const val SUPPORT_EMAIL = "gspaceouma@gmail.com"
 
 // Single brand green for non-destructive leading icons (spec section 1).
 private val SupportGreen = GagaGreen

@@ -22,7 +22,7 @@ class PrivateRepositoryReleaseTest(unittest.TestCase):
             pin = 'd' * 64
             (root / 'android-native/ci/direct-apk-signing-public.json').write_text(json.dumps({'sha256': pin}))
             (root / 'artifacts/GaGa-2.8.21-release.apk').write_bytes(b'signed apk fixture')
-            play = {'versionCode': 0, 'url': 'https://play.google.com/store/apps/details?id=gagachat.app'}
+            play = {'versionCode': 0, 'url': 'https://oumaga-chat-app.web.app/download'}
             path = root / 'hosting/public/app-updates/android.json'
             path.write_text(json.dumps({'packageName': 'gagachat.app', 'latestVersionName': '2.8.20', 'latestVersionCode': 75, 'channels': {'play': play}, 'artifacts': {'aab': {'url': 'private'}}}))
             config = {'hosting': {'public': 'hosting/public', 'headers': [], 'redirects': [

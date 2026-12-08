@@ -2,7 +2,7 @@
 """Fail-closed validator for the Android App Links trust list.
 
 `hosting/public/.well-known/assetlinks.json` is a *trust* file: any certificate
-listed there may claim to handle `https://gagachat.app` links. Nothing in CI
+listed there may claim to handle links for the canonical host. Nothing in CI
 validated it, so a stale or wrong fingerprint could be published silently, and a
 certificate nobody can attribute could keep App Links authority indefinitely.
 

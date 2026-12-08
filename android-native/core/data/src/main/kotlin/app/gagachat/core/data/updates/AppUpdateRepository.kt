@@ -292,22 +292,26 @@ class AppUpdateRepository @Inject constructor(
         /**
          * Manifest locations in priority order.
          *
-         * `gagachat.app` is suspended: the registrar contact verification lapsed
-         * and the domain publishes no A or AAAA record, so a client that only
-         * tried it would answer "Couldn't reach the update server" for every user
-         * on every check. Firebase Hosting's default domain serves the same
-         * `hosting/public` tree and resolves today, so it is canonical. The
-         * legacy custom domain is kept second so the app starts working again the
-         * moment the domain is restored. Both are first-party HTTPS URLs on the
-         * same immutable path, and the manifest they return is verified the same
-         * way, so trusting the fallback adds no new authority.
+         * The former custom domain has been removed from the product entirely:
+         * it published no A or AAAA record, so a client that tried it answered
+         * "Couldn't reach the update server" for every user on every check.
+         * Firebase Hosting's default domain serves the same `hosting/public`
+         * tree and is the one origin the app trusts. Keeping a dead fallback in
+         * this list only added latency before the real failure surfaced.
          */
         val MANIFEST_URLS: List<String> = listOf(
             MANIFEST_URL,
-            "https://gagachat.app/app-updates/android.json",
         )
         private const val PLAY_PACKAGE = "com.android.vending"
-        private const val PLAY_DESTINATION = "https://play.google.com/store/apps/details?id=gagachat.app"
+        /**
+         * Where a Play-installed copy is sent to update.
+         *
+         * GaGa has no Play listing: `play.google.com/store/apps/details?id=gagachat.app`
+         * answers 404, so the old destination dropped every Play-channel user on a
+         * dead page. The Firebase Hosting download page is the one install surface
+         * that actually exists, so it is the fallback for both channels.
+         */
+        private const val PLAY_DESTINATION = "https://oumaga-chat-app.web.app/download"
 
         /**
          * Browser fallback for direct-download installs. This used to be the
@@ -334,15 +338,15 @@ class AppUpdateRepository @Inject constructor(
          * Destinations the update screen is allowed to open in a browser.
          *
          * Kept as one shared predicate because the screen used to re-implement it
-         * and drifted: it accepted only `play.google.com` and `gagachat.app`, so
-         * once the direct-download fallback moved to the GitHub releases page the
-         * "Open official download" button silently did nothing for every APK
-         * install. A dropped tap is worse than a visible error.
+         * and drifted: it accepted only `play.google.com` and the retired custom
+         * domain, so once the direct-download fallback moved to the GitHub
+         * releases page the "Open official download" button silently did
+         * nothing for every APK install. A dropped tap is worse than a visible
+         * error.
          */
         private val ALLOWED_DESTINATIONS = listOf(
             "https://play.google.com/",
-            "https://gagachat.app/",
-            "https://www.gagachat.app/",
+            "https://oumaga-chat-app.web.app/",
             "https://github.com/gspaceouma/GaGa/releases/",
         )
 

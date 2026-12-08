@@ -3,9 +3,10 @@
 
 `verify_assetlinks.py` validates the *contents* of the App Links trust file, but
 nothing validated that the host serving it actually exists. That gap is not
-theoretical: `gagachat.app` spent an unknown amount of time with no address
-record at all (`ANSWER: 0` for both A and CNAME), so App Links verification and
-every Supabase auth email link were broken while CI stayed green.
+theoretical: the former custom domain spent an unknown amount of time with no
+address record at all (`ANSWER: 0` for both A and CNAME), so App Links
+verification and every Supabase auth email link were broken while CI stayed
+green. That domain has since been removed from the product entirely.
 
 This script answers the question "is the surface the app talks to actually
 reachable right now?" It is deliberately read-only and uses only the standard
@@ -13,7 +14,7 @@ library so it can run anywhere.
 
 Checks, in order of severity:
 
-  app-link-host   gagachat.app resolves and serves a valid assetlinks.json
+  app-link-host   oumaga-chat-app.web.app resolves and serves a valid assetlinks.json
   auth-callback   the Supabase auth redirect host answers
   update-manifest the version served matches the version in the repo
   download        the APK redirect resolves to a real asset whose SHA-256
@@ -47,14 +48,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 
-# The host Android must be able to verify App Links against. `gagachat.app` is
-# the suspended custom domain: it publishes no A/AAAA record, so checking it
-# here reported a permanent, unfixable failure. The Firebase Hosting default
-# domain serves the same tree and resolves to Firebase's front end, so it is the
-# host the release surface is actually verified on. The legacy domain is still
-# reported below as informational so a restore is noticed.
+# The host Android must be able to verify App Links against. The former custom
+# domain has been removed from the product: it published no A/AAAA record, so
+# checking it here reported a permanent, unfixable failure. The Firebase Hosting
+# default domain serves the same tree and resolves to Firebase's front end, so it
+# is the one host the release surface is verified on.
 APP_LINK_HOST = "oumaga-chat-app.web.app"
-LEGACY_APP_LINK_HOST = "gagachat.app"
 EXPECTED_IPS = {"199.36.158.100"}
 FALLBACK_BASE = "https://oumaga-chat-app.web.app"
 TIMEOUT = 20
@@ -150,17 +149,6 @@ def check_app_link_host(report: Report) -> None:
         True,
         f"{APP_LINK_HOST} -> {sorted(addresses)}, assetlinks.json has "
         f"{len(document)} statement(s)",
-    )
-    # Informational only: the legacy custom domain is expected to be dark while
-    # its registrar verification is outstanding. Recording it means a restore is
-    # visible in the report instead of silently unnoticed.
-    legacy = resolve(LEGACY_APP_LINK_HOST)
-    report.add(
-        "legacy-app-link-host",
-        True,
-        f"{LEGACY_APP_LINK_HOST} -> {sorted(legacy)}" if legacy
-        else f"{LEGACY_APP_LINK_HOST} does not resolve (expected while suspended)",
-        required=False,
     )
 
 

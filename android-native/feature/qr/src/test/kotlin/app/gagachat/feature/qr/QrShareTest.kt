@@ -7,8 +7,8 @@ class QrShareTest {
 
     @Test fun profileMessageUsesNameAndLink() {
         assertEquals(
-            "Connect with Omar on GaGa Chat: https://gagachat.app/profile/x",
-            QrShare.profileMessage("Omar", "https://gagachat.app/profile/x"),
+            "Connect with Omar on GaGa Chat: https://oumaga-chat-app.web.app/profile/x",
+            QrShare.profileMessage("Omar", "https://oumaga-chat-app.web.app/profile/x"),
         )
     }
 

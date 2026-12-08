@@ -51,7 +51,6 @@ const LIVE_STATUSES = new Set(['calling', 'ringing', 'connected', 'connecting', 
 const allowedOrigins = new Set([
   'https://oumaga-chat-app.web.app',
   'https://oumaga-chat-app.firebaseapp.com',
-  'https://gagachat.app',
   'https://oumagachat.web.app',
   'https://oumagachat.firebaseapp.com',
   'http://localhost:3000',

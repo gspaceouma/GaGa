@@ -86,7 +86,7 @@ class DiscoverViewModel @Inject constructor(
      *
      * Delegates to [ProfileLink] so this card, the QR code and the share sheet
      * can never drift onto different hosts. It used to hard-code
-     * `https://gagachat.app/profile/`, which is the suspended custom domain.
+     * the retired custom domain, which no longer resolves.
      */
     fun profileLink(userId: String): String = ProfileLink.forUser(userId)
 

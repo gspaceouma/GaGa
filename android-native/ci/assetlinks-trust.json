@@ -1,5 +1,5 @@
 {
-  "$comment": "Trust registry for hosting/public/.well-known/assetlinks.json. Every SHA-256 served there must appear here with a status, so no signing certificate can silently gain the right to handle https://gagachat.app links. Statuses: production (the verified release identity), superseded (a real historical key kept for upgrade continuity), unattributed-legacy (unproven, pending removal), rejected (must never be served). Public fingerprints only.",
+  "$comment": "Trust registry for hosting/public/.well-known/assetlinks.json. Every SHA-256 served there must appear here with a status, so no signing certificate can silently gain the right to handle App Links for the canonical host. Statuses: production (the verified release identity), superseded (a real historical key kept for upgrade continuity), unattributed-legacy (unproven, pending removal), rejected (must never be served). Public fingerprints only.",
   "package": "gagachat.app",
   "relation": "delegate_permission/common.handle_all_urls",
   "fingerprints": [

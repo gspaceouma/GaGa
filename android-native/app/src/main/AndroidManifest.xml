@@ -96,18 +96,17 @@
                 <data android:host="call" />
                 <data android:host="profile" />
             </intent-filter>
-            <!-- Firebase Hosting default domain is canonical while the
-                 gagachat.app custom domain is suspended. Both hosts are listed in
-                 one filter so a single verification covers either origin; each
-                 host must serve /.well-known/assetlinks.json with the production
-                 certificate. -->
+            <!-- The Firebase Hosting default domain is the single canonical
+                 origin. The former custom domain has been removed everywhere,
+                 so only one host is declared: the filter must serve
+                 /.well-known/assetlinks.json with the production certificate,
+                 and declaring a host that does not resolve would make Android
+                 fail verification for the whole filter. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="oumaga-chat-app.web.app" />
-                <data android:scheme="https" android:host="gagachat.app" />
-                <data android:scheme="https" android:host="www.gagachat.app" />
             </intent-filter>
         </activity>
 

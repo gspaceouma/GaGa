@@ -263,15 +263,12 @@ fun AdvancedTroubleshootingSettingsScreen(
             SettingsGroup("REPORTS & SUPPORT") {
                 ComingSoonRow("Export redacted diagnostic report", "Unavailable until a real privacy-safe export is implemented")
                 ActionRow("Contact support with diagnostics", "Attach a redacted report", onClick = onOpenHelp)
-                ActionRow("Open Google Play listing", "Does not check the installed APK version") {
-                    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { context.startActivity(market) }.onFailure {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}"))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
+                ActionRow("Open official download page", "Does not check the installed APK version") {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://oumaga-chat-app.web.app/download"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
                     }
                 }
             }

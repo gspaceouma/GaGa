@@ -8,7 +8,7 @@ are worse than a build error:
     -- the signing workflows compare `keytool` output against these and abort.
   * `signing-identities.json` -- the canonical record of which key is active.
   * `assetlinks-trust.json` -- App Links authority. Miss this and the new build
-    cannot claim `https://gagachat.app` links, while the old key keeps authority
+    cannot claim App Links for the canonical host, while the old key keeps authority
     forever.
   * `hosting/public/.well-known/assetlinks.json` -- what is actually served.
   * `supabase/functions/play-integrity/integrity.mjs` -- the Play Integrity

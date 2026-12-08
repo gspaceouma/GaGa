@@ -81,13 +81,20 @@ class DeploymentGateTest(unittest.TestCase):
                 mock.patch.object(deployment.shutil, "which", side_effect=lambda name: name), \
                 mock.patch.object(deployment.subprocess, "check_output", side_effect=outputs), \
                 mock.patch.object(deployment, "google_token") as credential:
-            with self.assertRaises(AssertionError) as raised:
+            try:
                 deployment.deploy(publish=True)
-            credential.assert_not_called()
-        return str(raised.exception)
+            except AssertionError as raised:
+                credential.assert_not_called()
+                return str(raised)
+            except KeyError as raised:
+                # The guard passed and execution reached credential loading,
+                # which is as far as a test without Firebase auth can go.
+                credential.assert_not_called()
+                return f"passed-guard: {raised}"
+            raise AssertionError("deploy() neither published nor refused")
 
     def test_rollback_guard_fails_closed_when_no_live_manifest_is_reachable(self):
-        """The guard used to read only gagachat.app, which has no DNS.
+        """The guard used to read only the retired custom domain, which has no DNS.
 
         That made every deploy die with a URLError. It must now say so plainly
         instead of publishing blind.
@@ -95,21 +102,28 @@ class DeploymentGateTest(unittest.TestCase):
         message = self.run_guard({})
         self.assertIn("no live manifest reachable", message)
 
-    def test_rollback_guard_compares_against_the_highest_host(self):
-        """A stale copy on one host must not authorise a rollback on another."""
+    def test_rollback_guard_compares_against_the_live_version(self):
+        """A live manifest newer than the repo copy must block the deploy."""
         message = self.run_guard({
-            deployment.LIVE_MANIFEST_URLS[0]: {"latestVersionCode": 74},
-            deployment.LIVE_MANIFEST_URLS[1]: {"latestVersionCode": 90},
+            deployment.LIVE_MANIFEST_URLS[0]: {"latestVersionCode": 90},
         })
         self.assertIn("rollback", message)
         self.assertIn("90", message)
 
-    def test_rollback_guard_reads_the_fallback_host_when_the_canonical_one_is_down(self):
-        """The canonical host being unresolvable must not block a forward deploy."""
+    def test_rollback_guard_allows_a_forward_deploy(self):
+        """A live manifest at or below the repo version is not a rollback."""
         message = self.run_guard({
-            deployment.LIVE_MANIFEST_URLS[1]: {"latestVersionCode": 90},
+            deployment.LIVE_MANIFEST_URLS[0]: {"latestVersionCode": 74},
         })
-        self.assertIn("rollback", message)
+        self.assertNotIn("rollback", message)
+        self.assertIn("passed-guard", message)
+
+    def test_only_the_canonical_origin_is_consulted(self):
+        """The retired custom domain must be gone from the guard's host list."""
+        self.assertEqual(
+            deployment.LIVE_MANIFEST_URLS,
+            ("https://oumaga-chat-app.web.app/app-updates/android.json",),
+        )
 
 
 if __name__ == "__main__":

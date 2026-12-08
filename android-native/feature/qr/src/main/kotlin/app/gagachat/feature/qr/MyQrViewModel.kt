@@ -88,12 +88,12 @@ object QrPayload {
         "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
     )
     /**
-     * Accepts the canonical Firebase Hosting domain, the legacy `gagachat.app`
-     * custom domain (suspended, but codes printed before the switch still
-     * exist) and the two in-app schemes.
+     * Accepts the canonical Firebase Hosting domain and the two in-app schemes.
+     * The former custom domain has been removed from the product; it never
+     * resolved, so no scannable code carrying it could ever have worked.
      */
     private val recognizedLink = Regex(
-        "(?i)(?:https://(?:oumaga-chat-app\\.web\\.app|(?:www\\.)?gagachat\\.app)/profile/" +
+        "(?i)(?:https://oumaga-chat-app\\.web\\.app/profile/" +
             "|gaga://user/|gagachat://profile/)" +
             "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})" +
             "(?=$|[\\s/?#.,)\\]>\"'])",

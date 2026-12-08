@@ -22,7 +22,7 @@ data class SupabaseConfig(
 
     /**
      * App Link the emailed auth links return to. Matches the Android App Link
-     * filter for `gagachat.app` and Supabase's `uri_allow_list`, so a tap on a
+     * filter for the canonical host and Supabase's `uri_allow_list`, so a tap on a
      * sign-in / recovery email opens the app instead of the website.
      */
     val authRedirectUrl: String get() = "$SITE_URL/auth-callback"
@@ -51,16 +51,15 @@ data class SupabaseConfig(
         /**
          * Public site / App Link host used for auth email redirects.
          *
-         * The custom domain `gagachat.app` is suspended (its registrar contact
-         * verification lapsed, so it publishes no A/AAAA record). Firebase
-         * Hosting's default domain serves the same `hosting/public` tree, so it
-         * is the canonical host until the custom domain is restored. The legacy
-         * host stays in the App Link filters so old emailed links still resolve.
+         * Firebase Hosting's default domain is the single canonical host. The
+         * former custom domain was removed from the product: its registrar
+         * verification lapsed and it published no A/AAAA record.
+         *
+         * The custom domain has been removed from every allow-list, App Link
+         * filter and redirect target. It was never verified, so it carried no
+         * working links worth preserving; keeping it only produced dead URLs.
          */
         const val SITE_URL = "https://oumaga-chat-app.web.app"
-
-        /** Legacy custom domain, kept for links already in the wild. */
-        const val LEGACY_SITE_URL = "https://gagachat.app"
 
         fun fromBuildConfig(): SupabaseConfig = SupabaseConfig(
             url = BuildConfig.SUPABASE_URL.trimEnd('/'),
