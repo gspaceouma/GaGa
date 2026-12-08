@@ -1,29 +1,22 @@
 {
   "schemaVersion": 1,
   "packageName": "gagachat.app",
-  "latestVersionCode": 89,
-  "latestVersionName": "2.9.6",
+  "latestVersionCode": 90,
+  "latestVersionName": "2.10.0",
   "minimumSupportedVersionCode": 0,
-  "publishedAt": "2026-12-06T21:06:00+00:00",
-  "releaseNotes": "GaGa 2.9.6: a design and workflow release. It adds the shared Messenger design kit, on-device PDF document translation that never uploads the document, and a rebuilt attachment browser, and restyles Profile, call history and Wallet. It also fixes the production release gate, which could not recognise a correctly signed build after apksigner changed its report format, plus a dead in-app updater URL left over from the repository transfer. Room stays at v12, so existing installs upgrade in place, and the signing certificate is the same production key as 2.9.1 through 2.9.5.",
+  "publishedAt": "2026-12-08T18:28:23+00:00",
+  "releaseNotes": "GaGa 2.10.0 moves the whole product onto Firebase Hosting. The retired gagachat.app domain is gone from the website, from shared profile links and QR payloads, from the App Links host, from the auth redirect and from the edge-function allow-lists, so every link the app produces resolves on the one origin it trusts. The dead Google Play listing is retired as well: the in-app updater, the Settings rows and the update manifest now open the official download page instead of a 404. Signed with the same production key as 2.9.1 through 2.9.6, so it upgrades in place.",
   "channels": {
     "apk": {
-      "versionCode": 89,
-      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.6/GaGa-2.9.6-release.apk",
-      "sha256": "2de60cea6f0aa7f40ef323c3af1c384078fe6b90dd1e3e5c91e0f50080598ea0",
+      "versionCode": 90,
+      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.10.0/GaGa-2.10.0-release.apk",
+      "sha256": "7a0a6d2bd382a079ee2411f602d70d306397155fc7a31ef6801af9f8eaa5512b",
       "signingCertSha256": "c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91",
-      "sizeBytes": 52038713
+      "sizeBytes": 52557279
     },
     "play": {
       "versionCode": 0,
       "url": "https://oumaga-chat-app.web.app/download"
-    }
-  },
-  "artifacts": {
-    "aab": {
-      "url": "https://github.com/gspaceouma/GaGa/releases/download/bundle-2.9.6/GaGa-2.9.6-release.aab",
-      "sha256": "ae25f3f5b433bc0e983ff19db421c6261d9c280514d5c6162a76f23f1e3ead88",
-      "sizeBytes": 40052352
     }
   }
 }
