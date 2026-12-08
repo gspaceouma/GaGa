@@ -91,6 +91,28 @@ class DefaultOutboxScheduler @Inject constructor(
         )
     }
 
+    /**
+     * On-demand sync for the Settings "Retry synchronization" row.
+     *
+     * Runs the same [PeriodicSyncWorker] as the 15-minute safety net, but as a
+     * one-shot job under its own unique name with `REPLACE`, so a tap always
+     * queues a real attempt instead of being swallowed by an in-flight periodic
+     * run. A network constraint is still applied: without connectivity the work
+     * waits rather than failing, which is the correct behaviour for a retry.
+     */
+    override fun retrySync() {
+        val request = OneTimeWorkRequestBuilder<PeriodicSyncWorker>()
+            .setConstraints(networkConstraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
+            .addTag(OutboxWork.MANUAL_SYNC)
+            .build()
+        workManager.enqueueUniqueWork(
+            OutboxWork.MANUAL_SYNC,
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
     override fun enqueueScheduledMessage(clientMessageId: String, delayMillis: Long) {
         val request = OneTimeWorkRequestBuilder<ScheduledMessageWorker>()
             .setInitialDelay(delayMillis.coerceAtLeast(0L), TimeUnit.MILLISECONDS)

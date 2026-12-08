@@ -11,6 +11,14 @@ object OutboxWork {
     const val PERIODIC_SYNC = "gaga_periodic_sync"
     const val SCHEDULED_SEND = "gaga_scheduled_send"
 
+    /**
+     * User-triggered sync from Settings. Deliberately a *separate* unique name
+     * from [PERIODIC_SYNC]: the periodic job uses `KEEP`, so re-enqueueing under
+     * that name while a run was pending would be a no-op and the "Retry" button
+     * would appear to do nothing.
+     */
+    const val MANUAL_SYNC = "gaga_manual_sync"
+
     const val KEY_CLIENT_MESSAGE_ID = "client_message_id"
     const val KEY_CONVERSATION_ID = "conversation_id"
 }
@@ -32,6 +40,15 @@ interface OutboxScheduler {
     fun enqueueConversationSync()
     fun enqueueMessageSync(conversationId: String)
     fun schedulePeriodicSync()
+
+    /**
+     * Runs the full safety-net sync immediately, on demand.
+     *
+     * Backs the "Retry synchronization" action in Settings > Multi-Device & Sync.
+     * Unlike [schedulePeriodicSync] this is a one-shot job that *replaces* any
+     * pending manual run, so tapping the row always produces a fresh attempt.
+     */
+    fun retrySync()
 
     /**
      * Queues a durable one-shot job that delivers a previously scheduled message

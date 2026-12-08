@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.gagachat.core.data.preferences.ExpandedSettingsPreferences
 import app.gagachat.core.data.preferences.SettingsCenterPreferences
 import app.gagachat.core.data.preferences.SettingsEffects
+import app.gagachat.sync.outbox.OutboxScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,7 @@ data class SettingsCenterState(
 class SettingsCenterViewModel @Inject constructor(
     private val prefs: ExpandedSettingsPreferences,
     private val facade: SettingsCenterPreferences,
+    private val outboxScheduler: OutboxScheduler,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsCenterState())
@@ -132,5 +134,21 @@ class SettingsCenterViewModel @Inject constructor(
     /** Clears a single stored value (e.g. "Clear search history"). */
     fun clearValue(key: String) {
         viewModelScope.launch { prefs.setChoice(key, "") }
+    }
+
+    /**
+     * "Retry synchronization" — queues an immediate safety-net sync.
+     *
+     * This is a real action, not a placeholder: it enqueues the same
+     * `PeriodicSyncWorker` the 15-minute job uses, so a user whose messages or
+     * call history look stale can force reconciliation without waiting for the
+     * next window. WorkManager applies a network constraint, so tapping while
+     * offline defers the run instead of failing it.
+     */
+    fun retrySync() {
+        runCatching { outboxScheduler.retrySync() }
+            .onFailure {
+                _saveError.value = "Could not start a sync. Check your connection and retry."
+            }
     }
 }
