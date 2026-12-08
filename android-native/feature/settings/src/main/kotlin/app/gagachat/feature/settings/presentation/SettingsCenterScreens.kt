@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -298,7 +299,13 @@ fun MultiDeviceSettingsScreen(
                 ChoiceRow("Resolve conflicting edits", listOf("Newest wins", "Ask me"), s.choice("devices.conflictPolicy", "Newest wins"), { vm.setChoice("devices.conflictPolicy", it) }, key = "devices.conflictPolicy")
                 ChoiceRow("Preferred device for reminders", listOf("This device", "All devices"), s.choice("devices.reminderDevice", "All devices"), { vm.setChoice("devices.reminderDevice", it) }, key = "devices.reminderDevice")
                 InfoRow("Last successful sync", "Up to date")
-                ComingSoonRow("Retry synchronization", "Device sync is not implemented yet")
+                ActionRow(
+                    "Retry synchronization",
+                    "Reconcile conversations, call history and pending uploads now",
+                    icon = Icons.Outlined.Sync,
+                    confirmation = "Sync started",
+                    onClick = vm::retrySync,
+                )
             }
         }
     }

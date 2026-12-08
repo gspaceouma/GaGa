@@ -4,6 +4,39 @@ All notable changes to the GaGa Chat native Android app are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.11.0] — versionCode 91
+
+**Play distribution release. No database migration, no schema change, and the
+signing identity is unchanged, so every 2.10.0 install upgrades in place. The
+headline is that this is the first build shipped as an Android App Bundle
+(AAB) for Google Play alongside the direct-download APK.**
+
+### Added
+- **On-demand sync from Settings.** "Retry synchronization" under
+  *Multi-Device & Sync* was a `ComingSoonRow`. It is now a real action: it
+  enqueues the same `PeriodicSyncWorker` the 15-minute safety net uses, as a
+  one-shot job under its own unique work name (`gaga_manual_sync`) with
+  `ExistingWorkPolicy.REPLACE`. The separate name matters — the periodic job
+  uses `KEEP`, so re-enqueueing under that name while a run was pending would
+  have been a silent no-op and the button would have looked broken. A network
+  constraint is still applied, so tapping while offline defers the run instead
+  of failing it.
+- `OutboxScheduler.retrySync()` in `:core:common`, implemented by
+  `DefaultOutboxScheduler`.
+
+### Fixed
+- **`app/google-services.json` is generated, not hand-placed.**
+  `ci/prepare.py` derives it from `ci/backend-public.json` and deliberately
+  omits `oauth_client` entries while the Supabase Google provider is disabled.
+  Dropping a console-downloaded file into `app/` reintroduced three provisioned
+  OAuth client IDs and failed the public-client-config gate. The file is now
+  regenerated from the recorded source of truth.
+
+### Notes
+- Google Sign-In remains disabled server-side. The client code path
+  (`GoogleCredentialSignIn` → `signInWithGoogleIdToken`) exists but the provider
+  is off, so the app does not advertise a sign-in it cannot complete.
+
 ## [2.10.0] — versionCode 90
 
 **Media release. Room moves 12 → 13 with an additive migration only, so every
