@@ -218,9 +218,14 @@ certificate pin, version code/name, package id, SDK levels, ABI set, absence of
    and a throwaway test account.
 4. **Device acceptance.** Cold start, sign-in, chat send/receive, push, incoming
    call, and an in-place upgrade from 2.13.0.
-5. **Hosting deploy.** The repository now points the download page and redirects
-   at `android-2.14.0-build94`, but the live site only changes after a
-   `firebase deploy` by an owner with credentials.
+5. **Hosting deploy.** Done — `firebase deploy --only hosting` was run against
+   `oumaga-chat-app` and the live site now serves 2.14.0 / build 94. The GitHub
+   release `android-2.14.0` carries the signed APK and AAB. Note that this
+   repository has immutable releases enabled, so assets must be attached when
+   the release is created — they cannot be added afterwards, and a tag name used
+   by a deleted release can never be reused. The tag also has to satisfy
+   `hosting/release_policy.py`, which permits only `android-<version>` or
+   `android-<version>-build<N>`.
 
 ## 7. Owner checklist
 
@@ -230,5 +235,6 @@ certificate pin, version code/name, package id, SDK levels, ABI set, absence of
 - [ ] Install the APK on a physical device; verify FCM token and a Crashlytics
       test event against `oumagaorg`.
 - [ ] Test in-place upgrade from 2.13.0 (versionCode 93).
-- [ ] `firebase deploy --only hosting` to publish the updated download page.
-- [ ] Tag and publish `android-2.14.0-build94` with the APK and `SHA256SUMS.txt`.
+- [x] `firebase deploy --only hosting` to publish the updated download page.
+- [x] Tag and publish `android-2.14.0` with the APK, AAB and `SHA256SUMS.txt`
+      (immutable releases required assets at creation time).
