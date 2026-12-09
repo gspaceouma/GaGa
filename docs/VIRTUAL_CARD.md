@@ -249,8 +249,12 @@ Kotlin mirror and fails when they disagree. Specifically it fails if any flag is
 seeded `true`, if any `WalletFeatureFlags` constant is `true`, if any
 `WalletClientFlags` constructor default is `true`, if a seeded flag has no model
 field, or if a seeded value and its Kotlin constant differ. Its tests live in
-`android-native/ci/test_wallet_flag_parity.py` and it runs in
-`.github/workflows/android-repair.yml`.
+`android-native/ci/test_wallet_flag_parity.py`. It is enforced by
+`android-native/ci/verify_release_privacy.py`, the source scan that
+`.github/workflows/release-privacy.yml` runs on every push and pull request,
+which reports its findings as `Wallet flag parity: ...`. That is the same route
+the Settings Truth, Play Integrity pin and certificate pin guards already take,
+and it means the gate cannot be skipped by a change that touches only Kotlin.
 
 This gate exists because a mirror that disagrees with the server is a lie with a
 long tail: the UI says "get a card", the user taps it, and the Edge Function

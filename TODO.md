@@ -57,7 +57,8 @@ closes that gap without turning anything on.
       section in `WalletScreen`, honest `requestTopUp()`
 - [x] Shared `WalletActivityFilter` used by both wallet screens
 - [x] `VirtualCardViewModelTest`, `WalletActivityFilterTest`, `WalletFeatureFlagsTest`
-- [x] `ci/check_wallet_flag_parity.py` + 11 tests, wired into `android-repair.yml`
+- [x] `ci/check_wallet_flag_parity.py` + 11 tests, enforced through
+      `ci/verify_release_privacy.py` (runs on every push/PR via `release-privacy.yml`)
 - [x] Rewrite `docs/VIRTUAL_CARD.md`; add `docs/WALLET_VIRTUAL_CARD_2.14.0.md`
 - [x] Bump to 2.14.0 (versionCode 94) across gradle, README, changelog, play kit
 - [ ] Push branch, open PR, green CI (CI compiles the Kotlin — this sandbox has no JDK)

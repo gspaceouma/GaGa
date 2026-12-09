@@ -39,9 +39,11 @@ install upgrades in place.**
   "Not available yet", or "Couldn't check" when the refresh failed.
 - **`WalletActivityFilter`**, shared by the wallet and the activity screen, so the
   two cannot classify the same ledger row differently.
-- **`ci/check_wallet_flag_parity.py`** and its 11 tests, wired into
-  `android-repair.yml`: fails when the SQL flag seed, `WalletFeatureFlags` and
-  `WalletClientFlags`'s defaults disagree, in either direction.
+- **`ci/check_wallet_flag_parity.py`** and its 11 tests, enforced through
+  `ci/verify_release_privacy.py` (the source scan `release-privacy.yml` runs on
+  every push and pull request): fails when the SQL flag seed,
+  `WalletFeatureFlags` and `WalletClientFlags`'s defaults disagree, in either
+  direction.
 - **`supabase/tests/wallet_virtual_card_contract.sql`** — a read-only suite
   asserting the functions' `prosecdef` flag, exact return columns, that `anon`
   cannot execute them, that the projection contains no `pan`/`cvv`/`cvc`/

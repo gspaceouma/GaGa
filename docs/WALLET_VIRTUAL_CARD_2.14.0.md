@@ -289,8 +289,17 @@ tree is in parity.
 This is the gate the 2.13.0 gap needed. A mirror that is `true` while the server is
 `false` trains users to believe a feature exists; a mirror that is `false` while the
 server is `true` hides a feature that was deliberately launched. Either direction is
-a bug, and neither is visible in a code review of one file. The gate runs in
-`.github/workflows/android-repair.yml` immediately after the signing-identity step.
+a bug, and neither is visible in a code review of one file.
+
+The gate is enforced through `android-native/ci/verify_release_privacy.py`, which
+`release-privacy.yml` runs on every push and pull request, and which reports its
+findings as `Wallet flag parity: ...` alongside the Settings Truth, Play Integrity
+pin and certificate pin guards. That route was chosen over a dedicated workflow
+step deliberately: `android-repair.yml` only triggers on paths under
+`android-native/**`, `supabase/**` and the rules files, so a flag change that
+touched only `supabase/migrations/**` and not the Kotlin mirror would still be
+caught here, and a Kotlin-only change cannot bypass it either. The trade-off is
+that the failure appears in the privacy job's log rather than in the Android job.
 
 ---
 
