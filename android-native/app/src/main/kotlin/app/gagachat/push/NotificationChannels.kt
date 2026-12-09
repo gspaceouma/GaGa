@@ -317,8 +317,12 @@ object NotificationChannels {
             return if (vibrates) MESSAGES_VIBRATE_ONLY else MESSAGES_SILENT
         }
         if (!vibrates) return MESSAGES_SOUND_ONLY
-        if (settings.sound == NotificationSoundMode.CUSTOM && !settings.soundUri.isNullOrBlank()) {
-            return ensureCustomMessageChannel(context, settings.soundUri, settings.vibration)
+        // `soundUri` is a public property declared in another module, so the
+        // compiler cannot smart-cast it after the null check. Read it once into
+        // a local and test that instead.
+        val customUri = settings.soundUri
+        if (settings.sound == NotificationSoundMode.CUSTOM && !customUri.isNullOrBlank()) {
+            return ensureCustomMessageChannel(context, customUri, settings.vibration)
         }
         return when (settings.vibration) {
             NotificationVibration.SHORT -> MESSAGES_SHORT_VIBRATE
