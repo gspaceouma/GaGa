@@ -9,6 +9,8 @@ import app.gagachat.core.data.repository.BlockRepository
 import app.gagachat.core.data.repository.ConversationRepository
 import app.gagachat.core.data.repository.FriendsRepository
 import app.gagachat.core.data.preferences.FavoritePeoplePreferences
+import app.gagachat.core.data.preferences.SettingsCenterPreferences
+import app.gagachat.core.data.preferences.SettingsToggleStore
 import app.gagachat.core.model.Friend
 import app.gagachat.core.model.FriendRequest
 import app.gagachat.core.model.User

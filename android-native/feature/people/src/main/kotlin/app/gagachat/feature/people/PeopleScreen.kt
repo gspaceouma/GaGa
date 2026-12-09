@@ -89,6 +89,7 @@ fun PeopleScreen(
     val incomingCount by viewModel.incomingCount.collectAsStateWithLifecycle()
     val sentCount by viewModel.sentCount.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val confirmRemoveFriend by viewModel.confirmRemoveFriend.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var pendingRemove by remember { mutableStateOf<Friend?>(null) }
     var topMenu by remember { mutableStateOf(false) }
