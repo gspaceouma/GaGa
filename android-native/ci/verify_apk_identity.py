@@ -166,6 +166,14 @@ def validate_registry(registry: dict) -> list[str]:
             "Register it in Firebase console > Project settings > Your apps before "
             "shipping, or Google Sign-In will fail with DEVELOPER_ERROR (10)."
         )
+    elif not google_sign_in_enabled():
+        # Do not claim an OAuth registration that the configuration does not
+        # assert. With google_sign_in disabled there is no Android OAuth client
+        # to register, so the signing SHA-1 is simply irrelevant to Firebase.
+        lines.append(
+            f"active sha1={sha1} (Google Sign-In disabled: no Firebase OAuth "
+            "client required for this project)"
+        )
     else:
         lines.append(f"active sha1={sha1} (registered with Firebase OAuth)")
     return lines

@@ -1,13 +1,21 @@
 # GaGa staged Firebase migration — phase plan and safety boundaries
 
-**Status:** Phase 1 foundation / review required  
-**Target Android Firebase project:** `oumaga-chat-app`  
-**Target project number:** `685284450078`  
-**Target Android app ID:** `1:685284450078:android:5c09355b760faa9fa5730f`  
+**Status:** Android client on `oumagaorg` (second migration, 2026-12-09); Hosting unchanged  
+**Target Android Firebase project:** `oumagaorg`  
+**Target project number:** `1091499731107`  
+**Target Android app ID:** `1:1091499731107:android:15783ac4008c977af9f716`  
 **Android package:** `gagachat.app`  
+**Previous Android project (still provisioned):** `oumaga-chat-app` (`685284450078`)  
 **Legacy Firebase project:** `oumagachat`  
-**Hosting project:** `oumaga-chat-app` (migrated 2026-12-06; see rule 7)  
+**Hosting project:** `oumaga-chat-app` (unchanged; the `gagachat.app` site and DNS live there)  
 **Supabase project:** `fcjgbbmfqdkucfpqjxae` (remains authoritative)
+
+> **2026-12-09 update.** The Android client moved a second time, from
+> `oumaga-chat-app` to `oumagaorg` (the OumaGa.org Analytics/FCM project). Only
+> the client identity block in `android-native/ci/backend-public.json` changed.
+> Hosting deliberately did **not** move; it is tracked by the separate
+> `firebase_hosting_project` field so the two can differ without drifting. See
+> "Phase 1b" below.
 
 ## Objectives
 
@@ -43,6 +51,54 @@ This is not a full backend rewrite. Supabase remains the system of record for us
 - Assert that root Hosting config, nested Hosting config and `.firebaserc` all agree with `firebase_hosting_project` (now `oumaga-chat-app`).
 - Assert that the Supabase project URL and public client configuration remain unchanged.
 - Make no production secret, Firebase console, Supabase database or Hosting changes.
+
+## Phase 1b — Second Android client migration: `oumaga-chat-app` → `oumagaorg` (2026-12-09)
+
+The owner supplied a new Firebase/Google Analytics project, `oumagaorg`
+(project number `1091499731107`), with an Android app registered for
+`gagachat.app`. The client identity block was moved to it and the change is
+already in the repository. What changed and what did not:
+
+- **Changed — Android client only.** `android-native/ci/backend-public.json`
+  now carries `project_id: oumagaorg`, `gcm_defaultSenderId: 1091499731107`,
+  `google_app_id: 1:1091499731107:android:15783ac4008c977af9f716`, the new Web
+  API key, and `google_storage_bucket: oumagaorg.firebasestorage.app`.
+  `ci/prepare.py` regenerates `google.gradle`/`google-services.json` from that
+  file, so the generated client is reproducible rather than hand-edited.
+- **Cleared OAuth.** The new project has no Android OAuth client and Google
+  sign-in is not provisioned (`firebase_auth` and `google_sign_in` are both
+  `false`). `oauth_client_id`, `android_oauth_clients`,
+  `pending_android_oauth_clients`, `provisioned_oauth_client_id` and
+  `provisioned_android_oauth_clients` are therefore empty. The two tests that
+  previously assumed a populated OAuth set are now capability-aware: full
+  certificate coverage is mandatory again the moment a client exists or
+  `google_sign_in` is switched on.
+- **Unchanged — Hosting.** `firebase_hosting_project` stays `oumaga-chat-app`.
+  The `gagachat.app` Hosting site, its custom domain and its DNS are attached to
+  that project; moving the Android client does not move the website. The
+  regression test now asserts that the Android target and the Hosting target may
+  differ, but that `.firebaserc`, the root `firebase.json` and
+  `hosting/firebase.json` must still agree with each other and with
+  `firebase_hosting_project`.
+- **Unchanged — backend and data.** Supabase remains the system of record;
+  no schema, RLS, Storage, Realtime, wallet or LiveKit change accompanies this
+  migration. Firebase Auth, Firestore and RTDB stay disabled.
+- **Unchanged — old projects.** `oumaga-chat-app` and `oumagachat` remain
+  provisioned. No project, service account or key was deleted.
+
+**Verification performed for this phase.** The supplied client configuration was
+checked against the Firebase install-identity endpoint: the FID token carries
+project number `1091499731107`, and the API key is accepted by Google's key
+validation endpoint (a deliberately bogus key is rejected). Firebase Auth on
+`oumagaorg` returns `CONFIGURATION_NOT_FOUND`, which is consistent with the
+empty `oauth_client` list and confirms sign-in is not silently half-enabled.
+`ci/verify_firebase_release_config.py` passes with `project=oumagaorg`,
+`plan=spark`.
+
+**Exit gate:** `python3 -m unittest discover -s android-native/ci` is green, the
+generated `google-services.json` matches the supplied console download, and the
+release build initializes FCM/Crashlytics against `oumagaorg`. Device acceptance
+(FCM token + Crashlytics test event) remains an owner step, as in Phase 2.
 
 ## Phase 2 — New Firebase project readiness (console work; no production cutover)
 
@@ -100,7 +156,7 @@ Only after the old-project device population has drained and production owners a
 - Confirm no Firebase Auth bridge, admin cleanup, website or other service still depends on the old project.
 - Revoke only obsolete exposed keys after replacement credentials are verified.
 - Retire old FCM sender credentials in a separately reviewed change.
-- Keep Hosting on `oumagachat` unless a distinct Hosting migration is planned and tested.
+- Keep Hosting on `oumaga-chat-app` (its current, migrated home) unless a distinct Hosting migration is planned and tested.
 
 ## Rollback
 
@@ -124,7 +180,7 @@ If new-project FCM or app initialization fails:
 - [ ] New-project devices receive pushes.
 - [ ] Supabase Auth/session/chat/wallet/storage remain unchanged.
 - [ ] LiveKit audio/video calling remains unchanged and passes device tests.
-- [ ] Website and all Hosting mappings remain on `oumagachat`.
+- [ ] Website and all Hosting mappings remain on `oumaga-chat-app` (the `gagachat.app` site).
 - [ ] Signed in-place update and rollback tested.
 - [ ] Production cutover explicitly approved.
 
