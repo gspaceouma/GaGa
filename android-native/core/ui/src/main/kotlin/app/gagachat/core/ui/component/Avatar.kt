@@ -90,23 +90,24 @@ private fun rememberInitials(name: String?): String {
 }
 
 // Deterministic per-name avatar fill. Every entry keeps white initials at
-// >= 4.9:1 (checked by ColorContrastTest.avatarInitialsStayReadableOnBrightAndDarkColors).
-// The green family stays dominant so the app still reads as GaGa, with a few
-// supporting hues from the accent ramp so a long list is not a wall of green.
+// >= 4.5:1 (checked by ColorContrastTest.avatarInitialsStayReadableOnBrightAndDarkColors).
+// v4 retired the green family: the ramp is now a premium jewel set drawn from
+// the indigo/teal/wine accents, so a long contact list reads as one coherent
+// palette instead of a wall of green.
 private val avatarPalette = listOf(
-    Color(0xFF087F4B),
-    Color(0xFF00A884),
-    Color(0xFF00897B),
-    Color(0xFF2E7D32),
-    Color(0xFF43A047),
-    Color(0xFF00838F),
-    Color(0xFF00695C),
-    Color(0xFF558B2F),
-    Color(0xFF1B6FD0),
-    Color(0xFF6B4FD8),
+    Color(0xFF4338CA),
+    Color(0xFF3B31A8),
+    Color(0xFF1B5FA8),
+    Color(0xFF0B6E6E),
+    Color(0xFF6B3FD4),
+    Color(0xFF5B2A86),
     Color(0xFFA63A87),
-    Color(0xFF3E5A6B),
+    Color(0xFF7C2D5B),
+    Color(0xFF8A6100),
     Color(0xFFB45309),
+    Color(0xFF9A3412),
+    Color(0xFF3E4A6B),
+    Color(0xFF1F4E5F),
 )
 
 private fun rememberAvatarColor(name: String?): Color {

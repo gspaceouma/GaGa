@@ -4,6 +4,67 @@ All notable changes to the GaGa Chat native Android app are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.12.0] — versionCode 92
+
+**Premium UI/UX overhaul. No database migration, no schema change, and the
+signing identity is unchanged, so every 2.11.0 install upgrades in place. The
+headline is a full design-system refresh: the deep-green identity is gone and
+the whole app re-tints to a more premium palette.**
+
+### Changed
+- **Design system v4 — "Aurora Noir".** The default identity is now **Aurora**:
+  royal indigo `#4338CA` as the brand, champagne `#8A6100` as the secondary and
+  teal `#0B6E6E` as the tertiary, on a cool-platinum neutral ramp in light and a
+  deep-ink ramp in dark. The old `EMERALD` palette was removed and replaced by
+  **Graphite** (monochrome + champagne), so no selectable palette is green-led.
+  The Appearance picker now offers Aurora / Graphite / Midnight / Sunset.
+- **Deep green removed from the brand layer.** Every `GagaGreen*` / `GagaEmerald*`
+  token was renamed to `GagaBrand*` and re-pointed at indigo (87 call sites
+  across 17 files). The v3 names remain as `@Deprecated` aliases so nothing
+  silently reintroduces green. Green now survives only as a *semantic* colour:
+  `StatusOnline` for presence and `SuccessGreen` for success confirmations.
+- **Neutrals re-tinted.** The green-cast surface ramp became cool platinum
+  (light) and deep ink (dark); the chat bubbles, composer canvas and wallet
+  gradients moved from emerald to indigo/champagne.
+- **Avatar ramp.** The eight green avatar fills became a thirteen-colour jewel
+  set (indigo, teal, wine, amber, slate) so a long contact list reads as one
+  coherent premium palette.
+- **Screen-by-screen sweep.** All 57 screens, sheets and dialogs were audited;
+  the only remaining hardcoded colours were three outliers
+  (`GagaTiledMap` placeholder + pin, `MediaReviewSheet` field container,
+  `ActiveCallScreen` call canvas), now bound to theme tokens. 35 of 40 screens
+  share `GagaScaffold`; the five exceptions are intentionally full-bleed
+  (splash, welcome, intro, active call, completion).
+- **Persisted palette default** changed from `emerald` to `aurora`; unknown or
+  legacy ids fall back to Aurora via `GagaPalette.fromId`.
+
+### Fixed
+- **Pre-Compose window and splash are no longer green.** `values/colors.xml`
+  still shipped `gaga_green = #00C300`, `gaga_splash_background = #00C300` and a
+  green-cast `gaga_window_background = #F7FBF8`; `values-night` shipped
+  `#7BE0AF`, `#005233` and `#08120D`. The splash therefore flashed the retired
+  green before Compose drew its first frame, which undercut the whole refresh.
+  They now track `GagaBrand` `#4338CA` / `GagaBrandLight` `#BCB4FF` /
+  `GagaBrandDeep` `#2E2596` and the `LightBackground` `#FAFAFC` /
+  `DarkBackground` `#08080F` window colours.
+- **Call canvas bound to tokens.** `ActiveCallScreen`'s group tile was still a
+  literal `Color(0xFF171624)` and the canvas a literal `Color(0xFF08080F)`; both
+  now read `DarkSurfaceContainer` / `DarkSurfaceLowest` so the ink ramp has a
+  single source of truth.
+- **Marketing site swept clean.** `hosting/public` still carried
+  `rgba(0,195,0,…)` glow gradients, `#fbfefb` page tints, a `#00c8a0` hero orb,
+  a `#101a13` phone bezel and a green-tinted dark-mode block
+  (`#09100b` / `#3ddc6b`), plus `#007C63` `theme-color` meta tags on six pages.
+  All are now indigo/champagne and the dark block matches the app's ink ramp.
+- **Docs de-staled.** `FRONTEND_THEME_AUDIT.md` and `RELEASE_ACCEPTANCE.md`
+  still described the Emerald call canvas (`#07120C` / `#14211A`) and a
+  `#00C300` brand; both now describe the shipped Aurora Noir values.
+
+### Verified
+- `ColorContrastTest` passes: every foreground/background pair clears 4.5:1
+  across all four palettes in both light and dark, including the new avatar
+  jewel ramp.
+
 ## [2.11.0] — versionCode 91
 
 **Play distribution release. No database migration, no schema change, and the

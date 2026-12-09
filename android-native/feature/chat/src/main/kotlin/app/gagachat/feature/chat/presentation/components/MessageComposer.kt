@@ -95,8 +95,8 @@ import app.gagachat.core.model.applyMention
 import app.gagachat.core.ui.component.MessengerQuickCircle
 import app.gagachat.core.ui.theme.GagaDimens
 import app.gagachat.core.ui.theme.MessengerTokens
-import app.gagachat.core.ui.theme.GagaGreen
-import app.gagachat.core.ui.theme.GagaGreenContainer
+import app.gagachat.core.ui.theme.GagaBrand
+import app.gagachat.core.ui.theme.GagaBrandContainer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -472,8 +472,8 @@ private data class AttachItem(
 )
 
 /**
- * Attachment grid (reference screenshot 174602): a four-column grid of green
- * icons on light-green circular tiles — Photos / Camera / Video / Audio file,
+ * Attachment grid (reference screenshot 174602): a four-column grid of brand
+ * icons on tinted circular tiles — Photos / Camera / Video / Audio file,
  * Contact / Location / Live location / Document, then Poll. A dedicated "Money"
  * section sits below it and routes to the real wallet/split-bill backend.
  */
@@ -607,8 +607,8 @@ private fun AttachOption(
     enabled: Boolean = true,
     badge: String? = null,
 ) {
-    val tileColor = if (enabled) GagaGreenContainer else MaterialTheme.colorScheme.surfaceVariant
-    val iconTint = if (enabled) GagaGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+    val tileColor = if (enabled) GagaBrandContainer else MaterialTheme.colorScheme.surfaceVariant
+    val iconTint = if (enabled) GagaBrand else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier

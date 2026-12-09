@@ -109,10 +109,12 @@ import app.gagachat.core.ui.component.GagaEmptyState
 import app.gagachat.core.ui.component.GagaErrorState
 import app.gagachat.core.ui.component.GagaLoading
 import app.gagachat.core.ui.component.GagaPrimaryButton
+import app.gagachat.core.ui.theme.DarkSurfaceContainer
+import app.gagachat.core.ui.theme.DarkSurfaceLowest
 import app.gagachat.core.ui.theme.ErrorRed
 import app.gagachat.core.ui.theme.GagaDimens
-import app.gagachat.core.ui.theme.GagaGreen
-import app.gagachat.core.ui.theme.GagaGreenLight
+import app.gagachat.core.ui.theme.GagaBrand
+import app.gagachat.core.ui.theme.GagaBrandLight
 import app.gagachat.core.ui.theme.WarningAmber
 import app.gagachat.core.model.Friend
 import app.gagachat.feature.calls.call.AudioDeviceInfo
@@ -362,7 +364,7 @@ fun IncomingCallRoute(
 // ---- The call surface ------------------------------------------------------
 
 /** Near-black canvas so the video and the controls always read clearly. */
-private val CallBackground = Color(0xFF07120C)
+private val CallBackground = DarkSurfaceLowest
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -953,7 +955,7 @@ private fun GroupCallTile(
             .fillMaxWidth()
             .aspectRatio(if (pinned) 16f / 9f else 0.80f)
             .clip(RoundedCornerShape(GagaDimens.space16))
-            .background(Color(0xFF14211A))
+            .background(DarkSurfaceContainer)
             // Tap a tile to pin it; tap the pinned tile to return to the mosaic.
             .clickable { viewModel.togglePin(peer.identity) },
     ) {
@@ -1051,7 +1053,7 @@ private fun GroupCallTile(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .border(2.dp, GagaGreenLight, RoundedCornerShape(GagaDimens.space16)),
+                    .border(2.dp, GagaBrandLight, RoundedCornerShape(GagaDimens.space16)),
             )
         }
     }
@@ -1197,7 +1199,7 @@ private fun PeerPortrait(state: CallUiState, peer: CallPeer?) {
             Spacer(Modifier.height(GagaDimens.space6))
             Text(
                 text = "Speaking",
-                color = GagaGreenLight,
+                color = GagaBrandLight,
                 style = MaterialTheme.typography.labelMedium,
             )
         }
@@ -1248,12 +1250,12 @@ private fun CallHeader(state: CallUiState, modifier: Modifier = Modifier) {
                     Icon(
                         imageVector = Icons.Filled.Lock,
                         contentDescription = "End-to-end encrypted",
-                        tint = GagaGreenLight,
+                        tint = GagaBrandLight,
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
                         text = "End-to-end encrypted",
-                        color = GagaGreenLight,
+                        color = GagaBrandLight,
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -1296,7 +1298,7 @@ private fun ConnectionQualityPill(quality: ConnectionQuality) {
         else -> null
     } ?: return
     val tint = when (quality) {
-        ConnectionQuality.EXCELLENT, ConnectionQuality.GOOD -> GagaGreenLight
+        ConnectionQuality.EXCELLENT, ConnectionQuality.GOOD -> GagaBrandLight
         else -> WarningAmber
     }
     Spacer(Modifier.height(GagaDimens.space6))
@@ -1484,8 +1486,8 @@ private fun GroupPill(
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    val bg = if (active) GagaGreen.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f)
-    val tint = if (active) GagaGreenLight else Color.White
+    val bg = if (active) GagaBrand.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f)
+    val tint = if (active) GagaBrandLight else Color.White
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -1725,12 +1727,12 @@ private fun IncomingCallSurface(
                     Icon(
                         imageVector = Icons.Filled.Lock,
                         contentDescription = null,
-                        tint = GagaGreenLight,
+                        tint = GagaBrandLight,
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
                         text = "End-to-end encrypted",
-                        color = GagaGreenLight,
+                        color = GagaBrandLight,
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -1758,7 +1760,7 @@ private fun IncomingCallSurface(
 /**
  * Circular control with a caption. [active] marks a control that is in its
  * non-default state (muted, camera off, speaker on) so the engaged state is
- * obvious at a glance; [danger] is hang-up red and [accept] is brand green.
+ * obvious at a glance; [danger] is hang-up red and [accept] is the brand accent.
  */
 @Composable
 private fun CallControlButton(
@@ -1771,7 +1773,7 @@ private fun CallControlButton(
 ) {
     val background = when {
         danger -> ErrorRed
-        accept -> GagaGreen
+        accept -> GagaBrand
         active -> Color.White
         else -> Color.White.copy(alpha = 0.18f)
     }
@@ -1848,7 +1850,7 @@ private fun CallAnswerPill(onClick: () -> Unit) {
         modifier = Modifier
             .height(60.dp)
             .clip(RoundedCornerShape(50))
-            .background(GagaGreen)
+            .background(GagaBrand)
             .clickable(onClick = onClick)
             .padding(horizontal = GagaDimens.space24),
         horizontalArrangement = Arrangement.spacedBy(GagaDimens.space8),

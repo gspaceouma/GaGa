@@ -314,8 +314,8 @@ fun MediaReviewSheet(
                             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = androidx.compose.ui.graphics.Color.White,
                                 unfocusedTextColor = androidx.compose.ui.graphics.Color.White,
-                                focusedContainerColor = androidx.compose.ui.graphics.Color(0xFF151B1E),
-                                unfocusedContainerColor = androidx.compose.ui.graphics.Color(0xFF151B1E),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 focusedPlaceholderColor = androidx.compose.ui.graphics.Color.LightGray,
                                 unfocusedPlaceholderColor = androidx.compose.ui.graphics.Color.LightGray))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

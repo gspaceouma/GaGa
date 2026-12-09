@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#00C300" />
+<!--
+  Design system v4 "Aurora Noir": the launcher background is the royal-indigo
+  brand gradient (#5B4BE8 -> #2E2596), not the retired #00C300 green. A
+  gradient (rather than a flat fill) is what makes the mark read as premium at
+  launcher sizes; it is a plain vector shape so it costs nothing to render and
+  scales cleanly to every adaptive-icon mask.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#5B4BE8"
+        android:centerColor="#4338CA"
+        android:endColor="#2E2596"
+        android:type="linear" />
 </shape>

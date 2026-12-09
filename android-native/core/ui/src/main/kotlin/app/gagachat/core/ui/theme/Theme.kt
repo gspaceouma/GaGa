@@ -93,11 +93,11 @@ data class GagaExtraColors(
     val auroraGradient: List<Color>,
 )
 
-/** Emerald is the shipped baseline; other palettes resolve in [Palette.kt]. */
-internal val LightColors = colorSchemeFor(GagaPalette.EMERALD, dark = false)
-internal val DarkColors = colorSchemeFor(GagaPalette.EMERALD, dark = true)
-internal val LightExtraColors = extraColorsFor(GagaPalette.EMERALD, dark = false)
-internal val DarkExtraColors = extraColorsFor(GagaPalette.EMERALD, dark = true)
+/** Aurora is the shipped v4 baseline; other palettes resolve in [Palette.kt]. */
+internal val LightColors = colorSchemeFor(GagaPalette.AURORA, dark = false)
+internal val DarkColors = colorSchemeFor(GagaPalette.AURORA, dark = true)
+internal val LightExtraColors = extraColorsFor(GagaPalette.AURORA, dark = false)
+internal val DarkExtraColors = extraColorsFor(GagaPalette.AURORA, dark = true)
 
 val LocalGagaExtraColors = staticCompositionLocalOf { LightExtraColors }
 
@@ -132,7 +132,7 @@ fun GagaTheme(
     textScale: Float = 1f,
     languageCode: String = GagaLanguages.ENGLISH,
     layoutSize: app.gagachat.core.model.LayoutSize = app.gagachat.core.model.LayoutSize.COMPACT,
-    palette: GagaPalette = GagaPalette.EMERALD,
+    palette: GagaPalette = GagaPalette.AURORA,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current

@@ -36,7 +36,7 @@ import app.gagachat.core.ui.component.GagaDivider
 import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.component.GagaSectionHeader
 import app.gagachat.core.ui.component.GagaSettingsRow
-import app.gagachat.core.ui.theme.GagaGreen
+import app.gagachat.core.ui.theme.GagaBrand
 import app.gagachat.core.ui.theme.GagaDimens
 
 /**
@@ -228,4 +228,4 @@ internal fun emailSupport(context: Context) {
 internal const val SUPPORT_EMAIL = "gspaceouma@gmail.com"
 
 // Single brand green for non-destructive leading icons (spec section 1).
-private val SupportGreen = GagaGreen
+private val SupportGreen = GagaBrand

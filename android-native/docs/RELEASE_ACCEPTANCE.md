@@ -31,7 +31,7 @@ the §13 acceptance checklist.
 | Discover heading | Remove the "DISCOVER" section | PASS | Removed with the More screen; Search + Friend Requests live in People |
 | Text readability | Increase weight/contrast; support font scaling | PASS | `ListItems.kt` subtitles `FontWeight.Medium`; `scaledTypography(scale)` honours system scaling |
 | Row spacing | More compact rows, comfortable touch targets | PASS | `ListItems.kt` vertical padding `space12`→`space8`; `listItemMinHeight = 56dp` |
-| Brand consistency | One GaGa green; red only for destructive | PASS | `IconGreen`/`AboutGreen`/`SupportGreen` = `#00C300`; red reserved for Sign out / Delete account |
+| Brand consistency | One GaGa brand indigo; red only for destructive | PASS | `GagaBrand` = `#4338CA` (aliased by `AboutGreen`/`SupportGreen`); red reserved for Sign out / Delete account | 
 | Permission states | Readable states, not colour alone | PASS | `AppPermissionsScreen` — Allowed / Not allowed / Selected photos only / Managed by Android (text + icon) |
 | Background reliability | Separate troubleshooting row, no ringing promise | PASS | `AppPermissionsScreen` "TROUBLESHOOTING" section, battery settings + explicit limitation copy |
 | Privacy/Security duplication | Blocking in Privacy; sessions/app-lock in Security | PASS | `BlockedUsersScreen` reachable from Privacy; Security holds app lock + sessions |

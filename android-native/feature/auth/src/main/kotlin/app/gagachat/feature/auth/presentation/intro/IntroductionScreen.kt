@@ -41,7 +41,7 @@ import app.gagachat.core.ui.component.GagaPrimaryButton
 import app.gagachat.core.ui.component.GagaTextButton
 import app.gagachat.core.ui.theme.GagaTheme
 import app.gagachat.core.ui.theme.GagaDimens
-import app.gagachat.core.ui.theme.GagaGreen
+import app.gagachat.core.ui.theme.GagaBrand
 import app.gagachat.core.ui.theme.GagaTeal
 import kotlinx.coroutines.launch
 
@@ -74,7 +74,7 @@ fun IntroductionRoute(
     val pages = listOf(
         IntroPage(
             icon = Icons.Outlined.ChatBubble,
-            tint = GagaGreen,
+            tint = GagaBrand,
             eyebrow = "Connect with People",
             title = "Real-time chat & calls",
             description = "Message friends, start group chats, make HD voice and video calls, and share photos, videos and files — instantly and securely.",

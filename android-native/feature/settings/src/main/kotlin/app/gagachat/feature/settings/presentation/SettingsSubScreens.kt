@@ -106,7 +106,7 @@ import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.component.GagaSectionHeader
 import app.gagachat.core.ui.component.GagaPasswordField
 import app.gagachat.core.ui.component.GagaSettingsRow
-import app.gagachat.core.ui.theme.GagaGreen
+import app.gagachat.core.ui.theme.GagaBrand
 import app.gagachat.core.ui.theme.GagaPalette
 import app.gagachat.core.ui.theme.previewSwatches
 import app.gagachat.core.ui.theme.GagaDimens
@@ -1465,8 +1465,8 @@ fun DeleteAccountSettingsScreen(
 private const val TERMS_URL = "https://oumaga-chat-app.web.app/terms"
 private const val PRIVACY_URL = "https://oumaga-chat-app.web.app/privacy"
 
-// Single brand green for non-destructive leading icons (spec §1).
-private val AboutGreen = GagaGreen
+// Single brand accent for non-destructive leading icons (spec §1).
+private val AboutGreen = GagaBrand
 
 /**
  * The principal open-source components that make up GaGa Chat. Full licence

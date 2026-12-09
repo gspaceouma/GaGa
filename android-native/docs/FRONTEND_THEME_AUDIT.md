@@ -1,11 +1,23 @@
-# Frontend theme audit — screen by screen (2.9.0)
+# Frontend theme audit — screen by screen (2.12.0)
 
 This audit walks every screen in the native Android app and records how it gets
-its colours. The goal is a single, consistent **Emerald Light** identity: no
+its colours. The goal is a single, consistent **Aurora Light** identity: no
 screen may invent its own brand colour, and every screen must read from the
 shared theme (`MaterialTheme.colorScheme`, `GagaTheme.accents`,
 `GagaTheme.brandGradient`, `GagaDimens`) so light/dark mode and the palette
 switch work everywhere.
+
+> **Design system v4 — "Aurora Noir" (2.12.0).** The deep-emerald identity is
+> retired. The shipped default is **Aurora** (royal indigo `#4338CA` with
+> champagne `#8A6100` and teal `#0B6E6E`), the selectable set is
+> Aurora / Graphite / Midnight / Sunset, and no palette is green-led. Green now
+> survives only as a *semantic* colour — `StatusOnline` for presence and
+> `SuccessGreen` for success confirmations — never as a brand surface, header,
+> bubble or icon tint. Neutrals moved from a green-cast ramp to a cool platinum
+> (light) and deep ink (dark) ramp, and the avatar ramp became a jewel set
+> (indigo / teal / wine / amber) so a long contact list reads as one palette
+> rather than a wall of green. Every foreground/background pair is still gated
+> at >= 4.5:1 by `ColorContrastTest` across all four palettes in both themes.
 
 Legend:
 
@@ -72,7 +84,7 @@ Legend:
 
 | Screen | Scaffold | Scheme | Accents | Literal | Notes |
 |---|---|---|---|---|---|
-| `ActiveCallScreen` | full-bleed | 10 | – | 34 | Always-dark call canvas. `CallBackground` and the group tile were re-tinted from WhatsApp teal to **Emerald** near-black (`#07120C` / `#14211A`). White chrome on dark video is intentional. |
+| `ActiveCallScreen` | full-bleed | 10 | – | 34 | Always-dark call canvas. `CallBackground` and the group tile were re-tinted from WhatsApp teal to the **Aurora Noir** ink ramp (`DarkSurfaceLowest` `#08080F` / `DarkSurfaceContainer` `#171624`). White chrome on dark video is intentional. |
 
 ## Wallet
 
@@ -113,7 +125,7 @@ Legend:
    system dialog, and remembers the answer. If the user permanently denies, the
    dialog offers a direct link to the app's notification settings.
 2. **Call canvas re-tinted** — `ActiveCallScreen`'s hardcoded WhatsApp-teal
-   `#0B141A` / `#1B1B1D` became Emerald near-black `#07120C` / `#14211A`, so the
+   `#0B141A` / `#1B1B1D` became the Aurora Noir ink ramp `#08080F` / `#171624`, so the
    call screen matches the rest of the app.
 3. **Notifications settings banner** — `NotificationsSettingsScreen` now shows a
    prominent `errorContainer` banner with an **Enable** action whenever the OS

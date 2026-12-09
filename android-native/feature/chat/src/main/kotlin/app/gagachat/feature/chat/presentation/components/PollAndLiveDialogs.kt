@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.gagachat.core.ui.theme.GagaDimens
-import app.gagachat.core.ui.theme.GagaGreen
+import app.gagachat.core.ui.theme.GagaBrand
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -131,7 +131,7 @@ fun LiveLocationDurationDialog(
                         Icon(
                             Icons.Outlined.Schedule,
                             contentDescription = null,
-                            tint = GagaGreen,
+                            tint = GagaBrand,
                         )
                         Spacer(Modifier.width(GagaDimens.space8))
                         Text(text = label, style = MaterialTheme.typography.bodyLarge)
@@ -184,7 +184,7 @@ fun ScheduleMessageDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = GagaGreen)
+                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = GagaBrand)
                     Spacer(Modifier.width(GagaDimens.space8))
                     Text(
                         text = formatter.format(Date(selected)),

@@ -44,9 +44,9 @@ import app.gagachat.core.ui.share.GagaShare
 import app.gagachat.core.ui.state.GagaStateHost
 import app.gagachat.core.ui.state.ScreenState
 import app.gagachat.core.ui.theme.GagaDimens
-import app.gagachat.core.ui.theme.GagaGreen
-import app.gagachat.core.ui.theme.GagaGreenDeep
-import app.gagachat.core.ui.theme.GagaGreenContainer
+import app.gagachat.core.ui.theme.GagaBrand
+import app.gagachat.core.ui.theme.GagaBrandDeep
+import app.gagachat.core.ui.theme.GagaBrandContainer
 import app.gagachat.core.ui.theme.MessengerTokens
 import app.gagachat.core.ui.theme.WalletSetupStep
 import app.gagachat.core.ui.theme.walletSetupProgress
@@ -738,7 +738,7 @@ private fun InsightStat(
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = if (highlight) GagaGreenContainer else MaterialTheme.colorScheme.surface,
+        color = if (highlight) GagaBrandContainer else MaterialTheme.colorScheme.surface,
     ) {
         Column(Modifier.padding(GagaDimens.space12), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -814,10 +814,10 @@ private fun AssetDetailSheet(info: AssetInfo, onDismiss: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
-                    Modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(GagaGreenContainer),
+                    Modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(GagaBrandContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(info.symbol, fontWeight = FontWeight.Bold, color = GagaGreen)
+                    Text(info.symbol, fontWeight = FontWeight.Bold, color = GagaBrand)
                 }
                 Column {
                     Text(info.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -834,8 +834,8 @@ private fun AssetDetailSheet(info: AssetInfo, onDismiss: () -> Unit) {
                 // never advertises a tap target that does nothing.
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = GagaGreenContainer,
-                    contentColor = GagaGreen,
+                    color = GagaBrandContainer,
+                    contentColor = GagaBrand,
                 ) {
                     Text(
                         info.status,
@@ -902,7 +902,7 @@ internal fun BalanceCard(
 ) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(MessengerTokens.cardRadiusDp.dp))
-            .background(Brush.linearGradient(listOf(GagaGreen, GagaGreenDeep)))
+            .background(Brush.linearGradient(listOf(GagaBrand, GagaBrandDeep)))
             .padding(GagaDimens.space24),
         verticalArrangement = Arrangement.spacedBy(GagaDimens.space4),
     ) {
@@ -954,7 +954,7 @@ internal fun BalanceCard(
                     val selected = option == currency
                     Text(
                         label,
-                        color = if (selected) GagaGreenDeep else Color.White,
+                        color = if (selected) GagaBrandDeep else Color.White,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
