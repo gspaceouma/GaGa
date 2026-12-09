@@ -201,6 +201,7 @@ class SettingsCenterPreferences @Inject constructor(
         const val KEY_SAVE_TO_GALLERY = "chats.saveToGallery"
         const val KEY_WIFI_ONLY_UPLOADS = "network.wifiOnlyUploads"
         const val KEY_DATA_SAVER = "network.dataSaver"
+        const val KEY_CONFIRM_REMOVE_FRIEND = "people.confirmRemoveFriend"
         /** Local store key — matches the Settings Center row exactly. */
         const val KEY_DISAPPEARING_DEFAULT = "chats.disappearingDefault"
 

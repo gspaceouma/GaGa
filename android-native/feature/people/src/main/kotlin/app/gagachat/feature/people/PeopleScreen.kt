@@ -89,6 +89,7 @@ fun PeopleScreen(
     val incomingCount by viewModel.incomingCount.collectAsStateWithLifecycle()
     val sentCount by viewModel.sentCount.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val confirmRemoveFriend by viewModel.confirmRemoveFriend.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var pendingRemove by remember { mutableStateOf<Friend?>(null) }
     var topMenu by remember { mutableStateOf(false) }
@@ -168,7 +169,13 @@ fun PeopleScreen(
                         onQueryChange = viewModel::onQueryChange,
                         onOpenProfile = onOpenProfile,
                         onOpenChat = { userId -> viewModel.openChat(userId, onOpenConversation) },
-                        onRemove = { pendingRemove = it },
+                        onRemove = { friend ->
+                            // Settings -> People -> "Confirm before removing a friend".
+                            // Off means the row action is immediate; on (the default)
+                            // routes through the confirmation dialog below.
+                            if (confirmRemoveFriend) pendingRemove = friend
+                            else viewModel.removeFriend(friend)
+                        },
                         favorites = favoriteIds,
                         onFavorite = viewModel::favorite,
                         onFindPeople = onOpenDiscover,

@@ -7,7 +7,18 @@ These must be **real captures of the release build** — not mock-ups, not
 placeholder art, and not the component-preview images the instrumented tests
 produce (those are engineering visual checks, not store art).
 
-## How to capture
+## Option A — unattended, on CI (preferred)
+
+Apply `docs/patches/0004-capture-play-screenshots.patch`, add the
+`GAGA_TEST_EMAIL` / `GAGA_TEST_PASSWORD` repository secrets, then run
+**Actions → Capture Play store screenshots**. The workflow builds the signed
+release APK, boots an emulator, signs in to the test account and runs
+`android-native/ci/capture_store_screenshots_ci.sh`, which drives the UI through
+`ci/ui_driver.py` (controls are found by visible text, not by hard-coded
+coordinates) and writes 1080×1920 PNGs to the `GaGa-play-screenshots` artifact.
+That is the only repeatable way to keep listing art in step with the build.
+
+## Option B — interactive, on a device
 
 1. Install the release build on a device or emulator and sign in to a test
    account with a little sample content (a few chats, one call, a filled

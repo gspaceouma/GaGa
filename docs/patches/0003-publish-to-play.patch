@@ -1,0 +1,280 @@
+diff --git a/.github/workflows/publish-to-play.yml b/.github/workflows/publish-to-play.yml
+new file mode 100644
+index 0000000..35f140e
+--- /dev/null
++++ b/.github/workflows/publish-to-play.yml
+@@ -0,0 +1,274 @@
++name: Publish GaGa to Google Play
++
++# Uploads a signed release AAB to a Google Play track through the Android
++# Publisher API. Manual dispatch only: a production upload is an irreversible
++# external action and must never be triggered by a push.
++#
++# Required repository secrets
++#   GAGA_RELEASE_KEYSTORE_BASE64    base64 of the PKCS12 upload keystore
++#   GAGA_RELEASE_STORE_PASSWORD     keystore password
++#   GAGA_RELEASE_KEY_PASSWORD       key password
++#   GAGA_PLAY_SERVICE_ACCOUNT_JSON  service-account JSON with Play Console
++#                                   "Release manager" access for gagachat.app
++#
++# The upload key must be the identity pinned in
++# android-native/ci/signing-identities.json -> channels.production, which is
++# registered with Play Console as the app's upload key. Play App Signing
++# re-signs every delivered APK with the managed deployment certificate, so the
++# certificate users install is unchanged by an upload-key rotation.
++
++on:
++  workflow_dispatch:
++    inputs:
++      track:
++        description: 'Play track to upload to'
++        type: choice
++        options:
++          - internal
++          - alpha
++          - beta
++          - production
++        default: internal
++      rollout:
++        description: 'Production rollout fraction, 0-100 (ignored for other tracks)'
++        type: string
++        default: '100'
++      release_status:
++        description: 'Track release status after upload'
++        type: choice
++        options:
++          - draft
++          - completed
++        default: draft
++      dry_run:
++        description: 'Build and verify only, do not upload'
++        type: boolean
++        default: true
++
++permissions:
++  # `write` is required only by the final step, which records the accepted
++  # Play release in hosting/public/app-updates/android.json. Nothing else in
++  # this workflow pushes to the repository.
++  contents: write
++
++concurrency:
++  group: play-publish
++  cancel-in-progress: false
++
++jobs:
++  publish:
++    runs-on: ubuntu-latest
++    timeout-minutes: 90
++    steps:
++      - uses: actions/checkout@v4
++
++      - name: Read version and pinned upload identity
++        shell: bash
++        run: |
++          python3 - <<'PY'
++          import json, os, pathlib, re
++          gradle = pathlib.Path("android-native/app/build.gradle.kts").read_text()
++          version = re.search(r'versionName\s*=\s*"([0-9.]+)"', gradle).group(1)
++          code = re.search(r'versionCode\s*=\s*(\d+)', gradle).group(1)
++          registry = json.loads(pathlib.Path("android-native/ci/signing-identities.json").read_text())
++          channel = registry["channels"][registry["active_channel"]]
++          assert channel["status"] == "verified", "Active signing channel is not verified"
++          assert "play_upload" in channel["applies_to"], "Active channel is not approved for Play uploads"
++          alias = channel["alias"]
++          assert re.fullmatch(r"[A-Za-z0-9._-]+", alias), "Malformed pinned key alias"
++          values = {
++              "GAGA_VERSION": version,
++              "GAGA_VERSION_CODE": code,
++              "GAGA_UPLOAD_ALIAS": alias,
++              "GAGA_UPLOAD_SHA256": channel["sha256"],
++              "PLAY_TRACK": "${{ inputs.track }}",
++              "PLAY_ROLLOUT": "${{ inputs.rollout }}",
++              "PLAY_RELEASE_STATUS": "${{ inputs.release_status }}",
++              "PLAY_DRY_RUN": "${{ inputs.dry_run }}",
++          }
++          with open(os.environ["GITHUB_ENV"], "a") as out:
++              for key, value in values.items():
++                  out.write(f"{key}={value}\n")
++          print(f"Publishing GaGa {version} ({code}) to track '{values['PLAY_TRACK']}'")
++          PY
++
++      - uses: actions/setup-java@v4
++        with:
++          distribution: temurin
++          java-version: '17'
++
++      - uses: android-actions/setup-android@v3
++        with:
++          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
++
++      - uses: gradle/actions/setup-gradle@v4
++        with:
++          gradle-version: '8.11.1'
++
++      - name: Check tracked source for credentials and configure public backend
++        run: |
++          python3 android-native/ci/verify_release_privacy.py
++          python3 android-native/ci/prepare.py
++
++      - name: Fetch bundletool so the AAB manifest is actually inspected
++        shell: bash
++        run: |
++          set -euo pipefail
++          url="https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar"
++          curl -fsSL "$url" -o "$RUNNER_TEMP/bundletool.jar"
++          echo "BUNDLETOOL_JAR=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
++
++      - name: Restore upload keystore and verify its pinned fingerprint
++        env:
++          GAGA_RELEASE_KEYSTORE_BASE64: ${{ secrets.GAGA_RELEASE_KEYSTORE_BASE64 }}
++          GAGA_RELEASE_STORE_PASSWORD: ${{ secrets.GAGA_RELEASE_STORE_PASSWORD }}
++        shell: bash
++        run: |
++          set -euo pipefail
++          if [ -z "${GAGA_RELEASE_KEYSTORE_BASE64:-}" ] || [ -z "${GAGA_RELEASE_STORE_PASSWORD:-}" ]; then
++            echo "::error::Add GAGA_RELEASE_KEYSTORE_BASE64 and GAGA_RELEASE_STORE_PASSWORD repository secrets before running this workflow."
++            exit 1
++          fi
++          install -d -m 700 "$RUNNER_TEMP/gaga-signing"
++          keyfile="$RUNNER_TEMP/gaga-signing/play-upload.jks"
++          printf '%s' "$GAGA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keyfile"
++          chmod 600 "$keyfile"
++          actual="$(keytool -list -v -keystore "$keyfile" -alias "$GAGA_UPLOAD_ALIAS" \
++            -storepass:env GAGA_RELEASE_STORE_PASSWORD \
++            | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
++          if [ -z "$actual" ] || [ "$actual" != "$GAGA_UPLOAD_SHA256" ]; then
++            echo "::error::Upload keystore does not match the pinned Play upload identity."
++            exit 1
++          fi
++          {
++            echo "GAGA_RELEASE_STORE_FILE=$keyfile"
++            echo "GAGA_RELEASE_KEY_ALIAS=$GAGA_UPLOAD_ALIAS"
++          } >> "$GITHUB_ENV"
++          echo "Upload keystore verified against the pinned identity."
++
++      - name: Run release unit tests
++        env:
++          GAGA_RELEASE_STORE_PASSWORD: ${{ secrets.GAGA_RELEASE_STORE_PASSWORD }}
++          GAGA_RELEASE_KEY_PASSWORD: ${{ secrets.GAGA_RELEASE_KEY_PASSWORD }}
++        run: |
++          set -euo pipefail
++          gradle -p android-native --no-daemon --max-workers=2 \
++            '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8 -XX:+UseG1GC' \
++            :core:model:test :core:data:testReleaseUnitTest :feature:calls:testReleaseUnitTest \
++            :feature:chat:testReleaseUnitTest :feature:people:testReleaseUnitTest \
++            :feature:settings:testReleaseUnitTest :app:testReleaseUnitTest
++
++      - name: Build the release bundle
++        env:
++          GAGA_RELEASE_STORE_PASSWORD: ${{ secrets.GAGA_RELEASE_STORE_PASSWORD }}
++          GAGA_RELEASE_KEY_PASSWORD: ${{ secrets.GAGA_RELEASE_KEY_PASSWORD }}
++        run: |
++          set -euo pipefail
++          gradle -p android-native --no-daemon --max-workers=2 \
++            '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8 -XX:+UseG1GC' \
++            :app:bundleRelease
++          mkdir -p deliverables
++          cp android-native/app/build/outputs/bundle/release/app-release.aab \
++            "deliverables/GaGa-${GAGA_VERSION}-release.aab"
++
++      - name: Verify bundle signature and jarsigner integrity
++        shell: bash
++        run: |
++          set -euo pipefail
++          aab="deliverables/GaGa-${GAGA_VERSION}-release.aab"
++          cert="$(keytool -printcert -jarfile "$aab")"
++          actual="$(printf '%s' "$cert" | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
++          if [ "$actual" != "$GAGA_UPLOAD_SHA256" ]; then
++            echo "::error::AAB is not signed by the pinned Play upload key."
++            exit 1
++          fi
++          jarsigner -verify "$aab" > /dev/null
++          echo "AAB signed by the pinned upload key ($actual) and jarsigner-verified."
++
++      - name: Gate the bundle against the Play upload policy
++        run: |
++          python3 android-native/ci/verify_play_upload.py \
++            --version "$GAGA_VERSION" \
++            --aab "deliverables/GaGa-${GAGA_VERSION}-release.aab" \
++            --min-version-code 92
++
++      - name: Upload to Google Play
++        if: ${{ inputs.dry_run == false }}
++        env:
++          GAGA_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GAGA_PLAY_SERVICE_ACCOUNT_JSON }}
++        shell: bash
++        run: |
++          set -euo pipefail
++          if [ -z "${GAGA_PLAY_SERVICE_ACCOUNT_JSON:-}" ]; then
++            echo "::error::Add the GAGA_PLAY_SERVICE_ACCOUNT_JSON repository secret. The service account needs Play Console 'Release manager' access for gagachat.app."
++            exit 1
++          fi
++          python3 -m pip install --quiet --disable-pip-version-check google-api-python-client google-auth
++          python3 android-native/ci/play_upload.py \
++            --aab "deliverables/GaGa-${GAGA_VERSION}-release.aab" \
++            --track "$PLAY_TRACK" \
++            --status "$PLAY_RELEASE_STATUS" \
++            --rollout "$PLAY_ROLLOUT" \
++            --summary deliverables/play-upload.txt
++
++      - name: Record the accepted Play release in the update manifest
++        if: ${{ inputs.dry_run == false }}
++        shell: bash
++        run: |
++          set -euo pipefail
++          python3 hosting/mark_play_release.py \
++            --version "$GAGA_VERSION" \
++            --version-code "$GAGA_VERSION_CODE" \
++            --track "$PLAY_TRACK" \
++            --status "$PLAY_RELEASE_STATUS"
++          cp hosting/public/app-updates/android.json deliverables/android.json
++          if git diff --quiet -- hosting/public/app-updates/android.json; then
++            echo "Manifest already advertises this Play release; nothing to commit."
++            exit 0
++          fi
++          git config user.name 'gaga-release-bot'
++          git config user.email 'gaga-release-bot@users.noreply.github.com'
++          git add hosting/public/app-updates/android.json
++          git commit -m "Record Play ${GAGA_VERSION} (${GAGA_VERSION_CODE}) on ${PLAY_TRACK}"
++          # The default token cannot push to a protected `main`; the branch
++          # this workflow runs on is the release branch it was dispatched from.
++          git push origin "HEAD:${GITHUB_REF_NAME}"
++
++      - name: Summarise
++        if: always()
++        shell: bash
++        run: |
++          {
++            echo "## GaGa ${GAGA_VERSION} (versionCode ${GAGA_VERSION_CODE})"
++            echo ""
++            echo "| Field | Value |"
++            echo "| --- | --- |"
++            echo "| Track | \`${PLAY_TRACK}\` |"
++            echo "| Release status | \`${PLAY_RELEASE_STATUS}\` |"
++            echo "| Rollout | ${PLAY_ROLLOUT}% |"
++            echo "| Dry run | ${PLAY_DRY_RUN} |"
++            echo "| Upload key SHA-256 | \`${GAGA_UPLOAD_SHA256}\` |"
++            if [ -f deliverables/play-upload.txt ]; then
++              echo ""
++              echo "Play accepted the upload:"
++              echo '```'
++              cat deliverables/play-upload.txt
++              echo '```'
++            fi
++          } >> "$GITHUB_STEP_SUMMARY"
++
++      - uses: actions/upload-artifact@v4
++        if: always()
++        with:
++          name: GaGa-${{ env.GAGA_VERSION }}-play-${{ inputs.track }}
++          path: deliverables/
++          if-no-files-found: warn
++          retention-days: 14
++
++      - name: Remove signing material from runner
++        if: always()
++        shell: bash
++        run: |
++          if [ -d "$RUNNER_TEMP/gaga-signing" ]; then
++            rm -rf "$RUNNER_TEMP/gaga-signing"
++          fi
