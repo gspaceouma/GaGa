@@ -239,6 +239,25 @@ class LiveKitCallManager @Inject constructor(
      */
     var lowDataMode: Boolean = false
 
+    /**
+     * Bluetooth routing policy from Settings → Calls → Bluetooth behaviour:
+     * [CallPreferences.BLUETOOTH_AUTOMATIC] lets audioswitch prefer a connected
+     * headset, [CallPreferences.BLUETOOTH_PHONE_ONLY] keeps audio on the phone
+     * (earpiece or loudspeaker) even when a headset is paired, and
+     * [CallPreferences.BLUETOOTH_ASK] surfaces [bluetoothPrompt] once per call so
+     * the user decides. Set by [app.gagachat.feature.calls.presentation.CallViewModel].
+     */
+    var bluetoothPolicy: String = CallPreferences.BLUETOOTH_AUTOMATIC
+
+    private val _bluetoothPrompt = MutableStateFlow(false)
+
+    /**
+     * True when the policy is "Ask each call" and a Bluetooth headset is
+     * available. The call surface shows a one-tap choice and clears it through
+     * [resolveBluetoothPrompt].
+     */
+    val bluetoothPrompt: StateFlow<Boolean> = _bluetoothPrompt.asStateFlow()
+
     /** True while this device is publishing a screen-share track. */
     private val _isScreenSharing = MutableStateFlow(false)
     val isScreenSharing: StateFlow<Boolean> = _isScreenSharing.asStateFlow()
@@ -565,7 +584,79 @@ class LiveKitCallManager @Inject constructor(
         // calls — matching the behaviour users expect from a phone dialler —
         // unless Settings → Calls → Default speaker overrides it.
         setSpeakerOn(defaultSpeakerOn ?: isVideo)
+        applyBluetoothPolicy()
         return true
+    }
+
+    /**
+     * Applies Settings → Calls → Bluetooth behaviour once the room is live.
+     *
+     * "Phone only" actively moves audio off a connected headset instead of just
+     * ignoring it, because audioswitch's own default routing would otherwise
+     * pick the headset anyway. "Ask each call" does not route on its own: it
+     * raises [bluetoothPrompt] so the user makes the choice, and the call keeps
+     * the default route until they answer.
+     */
+    private fun applyBluetoothPolicy() {
+        val handler = room?.audioSwitchHandler ?: return
+        _bluetoothPrompt.value = false
+        when (bluetoothPolicy) {
+            CallPreferences.BLUETOOTH_PHONE_ONLY -> routeAwayFromBluetooth()
+            CallPreferences.BLUETOOTH_ASK -> {
+                val headset = runCatching {
+                    handler.availableAudioDevices.any { it is AudioDevice.BluetoothHeadset }
+                }.getOrDefault(false)
+                _bluetoothPrompt.value = headset
+            }
+            else -> Unit
+        }
+    }
+
+    /**
+     * Answers the "Ask each call" prompt. Returns `true` when the request was
+     * applied, `false` when the headset disappeared in the meantime (the call
+     * stays on its current route and the prompt is still dismissed).
+     */
+    fun resolveBluetoothPrompt(useBluetooth: Boolean): Boolean {
+        _bluetoothPrompt.value = false
+        val handler = room?.audioSwitchHandler ?: return false
+        if (!useBluetooth) {
+            routeAwayFromBluetooth()
+            return true
+        }
+        return try {
+            val headset = handler.availableAudioDevices
+                .firstOrNull { it is AudioDevice.BluetoothHeadset } ?: return false
+            handler.selectDevice(headset)
+            refreshAudioDevices(handler.availableAudioDevices, headset)
+            true
+        } catch (t: Throwable) {
+            logger.w(TAG, "Bluetooth routing failed", t)
+            false
+        }
+    }
+
+    /**
+     * Moves audio off a Bluetooth headset, preferring the loudspeaker for video
+     * calls and the earpiece for audio calls so the route still matches the call
+     * type after the switch.
+     */
+    private fun routeAwayFromBluetooth() {
+        val handler = room?.audioSwitchHandler ?: return
+        try {
+            val available = handler.availableAudioDevices
+            if (handler.selectedAudioDevice !is AudioDevice.BluetoothHeadset) return
+            val target = if (_isCameraEnabled.value) {
+                available.firstOrNull { it is AudioDevice.Speakerphone }
+            } else {
+                available.firstOrNull { it is AudioDevice.Earpiece }
+                    ?: available.firstOrNull { it is AudioDevice.Speakerphone }
+            } ?: return
+            handler.selectDevice(target)
+            refreshAudioDevices(handler.availableAudioDevices, target)
+        } catch (t: Throwable) {
+            logger.w(TAG, "Could not leave the Bluetooth route", t)
+        }
     }
 
     /**
@@ -699,7 +790,16 @@ class LiveKitCallManager @Inject constructor(
         val handler = room.audioSwitchHandler ?: return
         unregisterAudioDeviceListener()
         val listener: AudioDeviceChangeListener = { devices, selected ->
-            if (this.room === room) refreshAudioDevices(devices, selected)
+            if (this.room === room) {
+                // "Phone only" must survive a headset that connects mid-call, so
+                // the policy is re-applied whenever the route changes.
+                if (bluetoothPolicy == CallPreferences.BLUETOOTH_PHONE_ONLY &&
+                    selected is AudioDevice.BluetoothHeadset
+                ) {
+                    routeAwayFromBluetooth()
+                }
+                refreshAudioDevices(devices, selected)
+            }
         }
         try {
             handler.registerAudioDeviceChangeListener(listener)

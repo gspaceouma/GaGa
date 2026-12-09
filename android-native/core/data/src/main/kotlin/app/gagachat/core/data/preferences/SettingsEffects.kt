@@ -86,8 +86,8 @@ object SettingsEffects {
         ),
         SettingsEffect(
             key = "calls.bluetooth",
-            status = SettingsStatus.PLANNED,
-            consumer = "No production consumer yet",
+            status = SettingsStatus.LIVE,
+            consumer = "CallViewModel.observeCallPreferences -> LiveKitCallManager.bluetoothPolicy",
         ),
         SettingsEffect(
             key = "calls.callWaiting",
@@ -268,6 +268,21 @@ object SettingsEffects {
             key = "network.wifiOnlyUploads",
             status = SettingsStatus.LIVE,
             consumer = "MediaRepository.shouldDeferMediaUpload",
+        ),
+        SettingsEffect(
+            key = "notifications.perChatSounds",
+            status = SettingsStatus.LIVE,
+            consumer = "PushHandler -> NotificationChannels.messageChannelFor",
+        ),
+        SettingsEffect(
+            key = "notifications.quietHours",
+            status = SettingsStatus.LIVE,
+            consumer = "PushHandler -> QuietHoursPolicy.suppressesMessage",
+        ),
+        SettingsEffect(
+            key = "privacy.screenshotProtection",
+            status = SettingsStatus.LIVE,
+            consumer = "MainActivity -> applyScreenshotProtection",
         ),
         SettingsEffect(
             key = "people.autoRejectRepeated",

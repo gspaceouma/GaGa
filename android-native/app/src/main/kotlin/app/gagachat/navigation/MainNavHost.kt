@@ -64,6 +64,7 @@ import app.gagachat.feature.calls.navigation.callHistoryScreen
 import app.gagachat.feature.calls.navigation.incomingCallScreen
 import app.gagachat.feature.chat.navigation.ChatRoutes
 import app.gagachat.feature.chat.navigation.chatInfoScreen
+import app.gagachat.feature.chat.navigation.chatNotificationSettingsScreen
 import app.gagachat.feature.chat.navigation.chatScreen
 import app.gagachat.feature.contacts.navigation.ContactsRoutes
 import app.gagachat.feature.contacts.navigation.contactsScreen
@@ -234,6 +235,7 @@ fun MainNavHost(pendingDeepLink: String?) {
                 onSendMoney = { navController.navigate(WalletRoutes.WALLET) },
                 onOpenGroupInfo = { groupId -> navController.navigate(GroupsRoutes.info(groupId)) },
             )
+            chatNotificationSettingsScreen(navController = navController)
             peopleGraph(
                 navController = navController,
                 onOpenProfile = { userId -> navController.navigate(ProfileRoutes.profile(userId)) },
@@ -255,6 +257,9 @@ fun MainNavHost(pendingDeepLink: String?) {
                 navController = navController,
                 onOpenConversation = { conversationId ->
                     navController.navigate(ChatRoutes.chat(conversationId))
+                },
+                onOpenNotificationSettings = { conversationId ->
+                    navController.navigate(ChatRoutes.chatNotifications(conversationId))
                 },
             )
             qrGraph(

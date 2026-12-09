@@ -1,6 +1,7 @@
 package app.gagachat.feature.settings.presentation
 
 import app.gagachat.core.model.PrivacyAudience
+import app.gagachat.core.model.QuietHoursPolicy
 import app.gagachat.core.data.security.AppLockTimeout
 import android.Manifest
 import android.content.ClipData
@@ -64,6 +65,7 @@ import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
@@ -348,6 +350,94 @@ fun NotificationsSettingsScreen(
                 subtitle = "Choose whether missed calls make a sound",
                 onClick = { openNotificationChannel("gaga_missed_calls") },
             )
+            GagaSectionHeader("Do Not Disturb")
+            GagaSettingsRow(
+                title = "Quiet hours",
+                subtitle = if (state.quietHours.enabled)
+                    QuietHoursPolicy.describe(state.quietHours) + " \u00b7 this device"
+                else "Off \u2014 alerts arrive at any time",
+                leadingIcon = Icons.Outlined.Schedule,
+                trailing = {
+                    Switch(
+                        checked = state.quietHours.enabled,
+                        onCheckedChange = viewModel::setQuietHoursEnabled,
+                    )
+                },
+            )
+            if (state.quietHours.enabled) {
+                GagaSettingsRow(
+                    title = "Start time",
+                    subtitle = QuietHoursPolicy.formatMinute(state.quietHours.startMinuteOfDay),
+                    onClick = {
+                        showQuietHoursTimePicker(
+                            context = contextForNotifications,
+                            initialMinuteOfDay = state.quietHours.startMinuteOfDay,
+                            onPicked = { minute ->
+                                viewModel.setQuietHoursWindow(minute, state.quietHours.endMinuteOfDay)
+                            },
+                        )
+                    },
+                )
+                GagaSettingsRow(
+                    title = "End time",
+                    subtitle = QuietHoursPolicy.formatMinute(state.quietHours.endMinuteOfDay) +
+                        if (state.quietHours.crossesMidnight) " (next day)" else "",
+                    onClick = {
+                        showQuietHoursTimePicker(
+                            context = contextForNotifications,
+                            initialMinuteOfDay = state.quietHours.endMinuteOfDay,
+                            onPicked = { minute ->
+                                viewModel.setQuietHoursWindow(state.quietHours.startMinuteOfDay, minute)
+                            },
+                        )
+                    },
+                )
+                QuietHoursDayPicker(
+                    selected = state.quietHours.days,
+                    onToggle = { day ->
+                        val next = if (day in state.quietHours.days) {
+                            state.quietHours.days - day
+                        } else {
+                            state.quietHours.days + day
+                        }
+                        viewModel.setQuietHoursDays(next)
+                    },
+                )
+                GagaSettingsRow(
+                    title = "Let favourites through",
+                    subtitle = "Favourite contacts still alert you during quiet hours",
+                    trailing = {
+                        Switch(
+                            checked = state.quietHours.allowFavorites,
+                            onCheckedChange = viewModel::setQuietHoursAllowFavorites,
+                        )
+                    },
+                )
+                GagaSettingsRow(
+                    title = "Calls still ring",
+                    subtitle = if (state.quietHours.callsStillRing)
+                        "Incoming calls ring even in quiet hours"
+                    else "Incoming calls are silenced too",
+                    trailing = {
+                        Switch(
+                            checked = state.quietHours.callsStillRing,
+                            onCheckedChange = viewModel::setQuietHoursCallsStillRing,
+                        )
+                    },
+                )
+                GagaSettingsRow(
+                    title = "Reset quiet hours",
+                    subtitle = "Back to 22:00 \u2013 07:00, every day, favourites allowed",
+                    onClick = viewModel::resetQuietHours,
+                )
+                Text(
+                    text = "Quiet hours are stored on this device and applied by GaGa before a notification is posted. Android's own Do Not Disturb still wins: if the system is silencing notifications, GaGa stays silent regardless of these settings.",
+                    modifier = Modifier.padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space8),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            GagaDivider()
             Text(
                 text = "Android controls background notification tones and full-screen call access. GaGa's in-call ringtone and ringback use separate bundled audio. Preview tones never override Silent/Do Not Disturb for incoming calls. Check battery and notification permissions if calls arrive late.",
                 modifier = Modifier.padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space8),
@@ -408,6 +498,26 @@ fun PrivacySettingsScreen(
             Text("Group invitation controls are being completed; direct messaging and calling controls apply now.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp))
             GagaSettingsRow(title = "Read receipts", subtitle = "Share read state in direct and group chats", trailing = { Switch(checked = state.privacy.readReceipts, enabled = !state.privacyLoading && !state.privacySaving && state.privacyError == null, onCheckedChange = viewModel::setReadReceiptsEnabled) })
             GagaSettingsRow(title = "Typing indicator", subtitle = "Share typing activity; indicators expire automatically", trailing = { Switch(checked = state.privacy.typingIndicator, enabled = !state.privacyLoading && !state.privacySaving && state.privacyError == null, onCheckedChange = { viewModel.savePrivacyBoolean("typing_indicator", it) }) })
+            GagaSectionHeader("Screen protection")
+            GagaSettingsRow(
+                title = "Block screenshots",
+                subtitle = if (state.screenshotProtection)
+                    "On \u2014 screenshots and screen recording are blocked app-wide"
+                else "Off \u2014 you can screenshot chats; secret screens are always blocked",
+                leadingIcon = Icons.Outlined.VisibilityOff,
+                trailing = {
+                    Switch(
+                        checked = state.screenshotProtection,
+                        onCheckedChange = viewModel::setScreenshotProtection,
+                    )
+                },
+            )
+            Text(
+                text = "Turning this on blocks screenshots and screen recording everywhere in GaGa, including your own. QR codes, backup codes and wallet details are blocked either way.",
+                modifier = Modifier.padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space8),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             GagaSettingsRow(title = "Blocked users", subtitle = "Manage blocked accounts", leadingIcon = Icons.Outlined.Lock, onClick = onOpenBlocked)
             GagaSectionHeader("Discovery")
             for ((key, title, value) in listOf(Triple("discover_phone", "Find me by phone", state.privacy.discoverPhone), Triple("discover_email", "Find me by email", state.privacy.discoverEmail), Triple("discover_id", "Find me by exact GaGa ID", state.privacy.discoverId), Triple("recommendations", "Include me in people recommendations", state.privacy.recommendations))) {
@@ -1495,3 +1605,66 @@ private fun AppLockTimeout.settingsLabel(): String = when (this) {
     AppLockTimeout.ONE_MINUTE -> "After 1 minute"
     AppLockTimeout.FIVE_MINUTES -> "After 5 minutes"
 }
+
+/**
+ * Native time picker for the quiet-hours window. Using the platform dialog
+ * keeps 12/24-hour formatting, accessibility and locale behaviour identical to
+ * the rest of the device instead of re-implementing a wheel.
+ */
+private fun showQuietHoursTimePicker(
+    context: Context,
+    initialMinuteOfDay: Int,
+    onPicked: (Int) -> Unit,
+) {
+    val hour = (initialMinuteOfDay / 60).coerceIn(0, 23)
+    val minute = (initialMinuteOfDay % 60).coerceIn(0, 59)
+    android.app.TimePickerDialog(
+        context,
+        { _, pickedHour, pickedMinute ->
+            onPicked((pickedHour.coerceIn(0, 23) * 60) + pickedMinute.coerceIn(0, 59))
+        },
+        hour,
+        minute,
+        android.text.format.DateFormat.is24HourFormat(context),
+    ).show()
+}
+
+/** Monday-first day mask for the quiet-hours window. */
+@Composable
+private fun QuietHoursDayPicker(
+    selected: Set<Int>,
+    onToggle: (Int) -> Unit,
+) {
+    Column(modifier = Modifier.padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space8)) {
+        Text("Days", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            if (selected.isEmpty()) "No days selected \u2014 quiet hours never apply"
+            else "Quiet hours run on the day the window opens",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = GagaDimens.space8),
+            horizontalArrangement = Arrangement.spacedBy(GagaDimens.space4),
+        ) {
+            DAY_LABELS.forEach { (isoDay, label) ->
+                FilterChip(
+                    selected = isoDay in selected,
+                    onClick = { onToggle(isoDay) },
+                    label = { Text(label) },
+                )
+            }
+        }
+    }
+}
+
+/** ISO day number (1 = Monday) to the single letter shown on the chip. */
+private val DAY_LABELS: List<Pair<Int, String>> = listOf(
+    1 to "M",
+    2 to "T",
+    3 to "W",
+    4 to "T",
+    5 to "F",
+    6 to "S",
+    7 to "S",
+)
