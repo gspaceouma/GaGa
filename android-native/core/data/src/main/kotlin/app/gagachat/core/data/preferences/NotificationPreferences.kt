@@ -13,6 +13,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -116,9 +118,15 @@ class ConversationNotificationPreferences @Inject constructor(
         }
     }
 
-    private fun storeKey(): String? {
+    /**
+     * The DataStore key for the signed-in account, or null when signed out.
+     *
+     * Returning the typed [Preferences.Key] rather than a raw `String` is what
+     * the `prefs[...]` operator requires; a bare String does not compile.
+     */
+    private fun storeKey(): Preferences.Key<String>? {
         val owner = sessionStore.userId()?.takeIf { it.isNotBlank() } ?: return null
-        return KEY_CONVERSATIONS_PREFIX + owner
+        return stringPreferencesKey(KEY_CONVERSATIONS_PREFIX + owner)
     }
 
     private fun decode(raw: String?): Map<String, ChatNotificationSettings> {
@@ -178,9 +186,9 @@ class QuietHoursPreferences @Inject constructor(
         }
     }
 
-    private fun storeKey(): String? {
+    private fun storeKey(): Preferences.Key<String>? {
         val owner = sessionStore.userId()?.takeIf { it.isNotBlank() } ?: return null
-        return KEY_QUIET_HOURS_PREFIX + owner
+        return stringPreferencesKey(KEY_QUIET_HOURS_PREFIX + owner)
     }
 
     private companion object {
