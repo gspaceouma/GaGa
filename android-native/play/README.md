@@ -3,7 +3,7 @@
 Everything the Play Console "Main store listing" needs for `gagachat.app`.
 Copy lives in [`store-listing.md`](store-listing.md); graphics live here.
 
-Current release: **2.13.0 (versionCode 93)** — design system v4 "Aurora Noir".
+Current release: **2.14.0 (versionCode 94)** — design system v4 "Aurora Noir".
 
 ## Status
 

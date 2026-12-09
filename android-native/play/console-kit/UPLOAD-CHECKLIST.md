@@ -1,4 +1,4 @@
-# GaGa 2.13.0 — Google Play Console upload checklist
+# GaGa 2.14.0 — Google Play Console upload checklist
 
 Everything in this folder is what you upload or paste into Play Console.
 Work top to bottom; step 1 is the one that can block everything else.
@@ -9,7 +9,7 @@ Work top to bottom; step 1 is the one that can block everything else.
 
 | File | Where it goes in Play Console |
 |---|---|
-| `GaGa-2.13.0-release.aab` | Production → Create new release → Upload |
+| `GaGa-2.14.0-release.aab` | Production → Create new release → Upload |
 | `upload_certificate.pem` | Setup → App signing → Upload key certificate (only if you request an upload-key reset) |
 | `icon-512.png` | Store listing → App icon (512×512, 24-bit RGB) |
 | `feature-graphic-1024x500.png` | Store listing → Feature graphic (1024×500, 24-bit RGB) |
@@ -19,7 +19,7 @@ Work top to bottom; step 1 is the one that can block everything else.
 | `CONTENT-RATING.md` | App content → Content rating questionnaire |
 | `KEYSTORE-BACKUP.md` | Not uploaded — read it and back the keystore up today |
 
-Release facts: package `gagachat.app`, versionName `2.13.0`, versionCode `93`,
+Release facts: package `gagachat.app`, versionName `2.14.0`, versionCode `94`,
 minSdk 26 (Android 8.0), targetSdk 36, ABIs arm64-v8a + armeabi-v7a.
 
 ---
@@ -42,7 +42,7 @@ updater starts pointing Play-installed users at the listing.
 
 ```bash
 python3 hosting/mark_play_release.py \
-    --version 2.13.0 --version-code 93 --track production --status completed
+    --version 2.14.0 --version-code 94 --track production --status completed
 ```
 
 `mark_play_release.py` refuses to move the Play channel backwards, refuses a
@@ -184,8 +184,8 @@ python3 make_feature_graphic.py
 ## 6. Upload the release
 
 1. **Production → Create new release**.
-2. Upload `GaGa-2.13.0-release.aab`.
-3. Release name: `2.13.0 (93)`.
+2. Upload `GaGa-2.14.0-release.aab`.
+3. Release name: `2.14.0 (94)`.
 4. Release notes: paste the "What's new" block from `store-listing.md`
    (Play allows 500 characters per language).
 5. **Save → Review release → Start rollout to Production**.
@@ -199,9 +199,9 @@ Before uploading, gate the artifact:
 
 ```bash
 cd android-native
-python3 ci/verify_play_upload.py --version 2.13.0 \
-    --aab deliverables/GaGa-2.13.0-release.aab \
-    --apk deliverables/GaGa-2.13.0-release.apk \
+python3 ci/verify_play_upload.py --version 2.14.0 \
+    --aab deliverables/GaGa-2.14.0-release.aab \
+    --apk deliverables/GaGa-2.14.0-release.apk \
     --min-version-code 92
 ```
 
@@ -221,7 +221,7 @@ python3 ci/verify_play_upload.py --version 2.13.0 \
   ```
 
   and upload the APK to Supabase Storage at
-  `gaga-app-releases/2.13.0/GaGa-2.13.0-release.apk` so the redirect resolves.
+  `gaga-app-releases/2.14.0/GaGa-2.14.0-release.apk` so the redirect resolves.
 - **Publish the Play channel in the update registry.** Until this is done, the
   in-app updater will not prompt Play-installed users, because
   `hosting/public/app-updates/android.json` still has
@@ -229,7 +229,7 @@ python3 ci/verify_play_upload.py --version 2.13.0 \
 
   ```bash
   python3 hosting/mark_play_release.py \
-      --version 2.13.0 --version-code 93 --track production --status completed
+      --version 2.14.0 --version-code 94 --track production --status completed
   ```
 
   Then deploy hosting. The client reads the per-channel code
@@ -244,8 +244,8 @@ python3 ci/verify_play_upload.py --version 2.13.0 \
 ## 8. Pre-flight numbers to sanity-check in the console
 
 ```
-versionCode            93
-versionName            2.13.0
+versionCode            94
+versionName            2.14.0
 minSdk                 26
 targetSdk              36
 APK SHA-256            <recompute after the signed build>
@@ -257,5 +257,5 @@ specific signed file, so any value written here would be stale the moment the
 build is re-run. Record them from the build log with:
 
 ```bash
-sha256sum deliverables/GaGa-2.13.0-release.aab deliverables/GaGa-2.13.0-release.apk
+sha256sum deliverables/GaGa-2.14.0-release.aab deliverables/GaGa-2.14.0-release.apk
 ```

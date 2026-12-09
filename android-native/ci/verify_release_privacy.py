@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_certificate_pins  # noqa: E402  (same-directory CI guard)
 import check_integrity_pins  # noqa: E402  (same-directory CI guard)
 import check_settings_truth  # noqa: E402  (same-directory CI guard)
+import check_wallet_flag_parity  # noqa: E402  (same-directory CI guard)
 
 ROOT = Path(__file__).resolve().parents[2]
 PRIVATE_KEY = re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----\s+[A-Za-z0-9+/=\r\n]{80,}-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")
@@ -87,6 +88,17 @@ def main() -> int:
     # certificate can produce fails here instead of shipping.
     failures.extend(
         f'Certificate pins: {problem}' for problem in check_certificate_pins.validate(ROOT)
+    )
+    # The wallet feature flags exist twice: as a seeded row in
+    # `public.wallet_feature_flags` and as a constant mirror in Kotlin. A client
+    # that believes a feature is on while the server says off (or the reverse)
+    # either shows a dead button or hides a live one, and nothing else compares
+    # the two. Same reasoning as above: this is the source scan CI already runs
+    # on every push and pull request, so the guard is enforced without a second
+    # workflow entry.
+    failures.extend(
+        f'Wallet flag parity: {problem}'
+        for problem in check_wallet_flag_parity.check(ROOT)
     )
     for failure in failures:
         print(failure)

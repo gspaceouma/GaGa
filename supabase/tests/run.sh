@@ -48,6 +48,7 @@ SUITES=(
   verified_account_directory.sql
   view_once_photos.sql
   wallet_legacy_transfer_contract.sql
+  wallet_virtual_card_contract.sql
 )
 
 psql_run() {

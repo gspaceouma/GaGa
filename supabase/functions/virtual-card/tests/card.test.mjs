@@ -6,8 +6,11 @@ import {
   SIGNATURE_TOLERANCE_SECONDS,
   assertNoCardData,
   decideIssuance,
+  describeReason,
+  normaliseInterestNote,
   parseEvent,
   toPublicCard,
+  toPublicInterest,
   toStoredCard,
   verifySignature,
 } from "../card.mjs";
@@ -181,14 +184,67 @@ test("issuance fails closed on every gate", () => {
     decideIssuance({ flags: { virtual_card: true, virtual_card_funding: false }, kycStatus: "approved" }).reason,
     "VIRTUAL_CARD_FUNDING_DISABLED",
   );
+  // Flags on but no KYC integration: its own reason, not a vague "pending".
   assert.equal(
-    decideIssuance({ flags: { virtual_card: true, virtual_card_funding: true }, kycStatus: "pending" }).reason,
+    decideIssuance({ flags: { virtual_card: true, virtual_card_funding: true }, kycStatus: "unknown" }).reason,
+    "KYC_SOURCE_NOT_CONFIGURED",
+  );
+  assert.equal(
+    decideIssuance({
+      flags: { virtual_card: true, virtual_card_funding: true },
+      kycStatus: "unknown",
+      kycSource: "none",
+    }).reason,
+    "KYC_SOURCE_NOT_CONFIGURED",
+  );
+  assert.equal(
+    decideIssuance({
+      flags: { virtual_card: true, virtual_card_funding: true },
+      kycStatus: "pending",
+      kycSource: "issuer",
+    }).reason,
     "KYC_REQUIRED",
   );
   assert.deepEqual(
-    decideIssuance({ flags: { virtual_card: true, virtual_card_funding: true }, kycStatus: "approved" }),
+    decideIssuance({
+      flags: { virtual_card: true, virtual_card_funding: true },
+      kycStatus: "approved",
+      kycSource: "issuer",
+    }),
     { allowed: true, reason: null },
   );
+});
+
+test("every reason code has a user-facing sentence", () => {
+  for (const reason of [
+    "VIRTUAL_CARD_DISABLED",
+    "VIRTUAL_CARD_FUNDING_DISABLED",
+    "KYC_SOURCE_NOT_CONFIGURED",
+    "KYC_REQUIRED",
+  ]) {
+    const message = describeReason(reason);
+    assert.equal(typeof message, "string");
+    assert.ok(message.length > 20, `${reason} needs a real sentence`);
+  }
+  // An unknown code must not produce invented copy.
+  assert.equal(describeReason("SOMETHING_NEW"), null);
+});
+
+test("waitlist notes are validated, never silently truncated", () => {
+  assert.deepEqual(normaliseInterestNote(undefined), { ok: true, note: null });
+  assert.deepEqual(normaliseInterestNote("   "), { ok: true, note: null });
+  assert.deepEqual(normaliseInterestNote("  groceries  "), { ok: true, note: "groceries" });
+  assert.equal(normaliseInterestNote("x".repeat(281)).reason, "NOTE_TOO_LONG");
+  assert.equal(normaliseInterestNote("x".repeat(280)).ok, true);
+  assert.equal(normaliseInterestNote(42).reason, "NOTE_INVALID");
+});
+
+test("public waitlist view whitelists fields", () => {
+  assert.deepEqual(
+    toPublicInterest({ status: "waiting", note: "hi", created_at: "2026-12-04T00:00:00Z", triage: "x" }),
+    { status: "waiting", note: "hi", created_at: "2026-12-04T00:00:00Z" },
+  );
+  assert.equal(toPublicInterest(null), null);
 });
 
 test("public card view whitelists fields", () => {

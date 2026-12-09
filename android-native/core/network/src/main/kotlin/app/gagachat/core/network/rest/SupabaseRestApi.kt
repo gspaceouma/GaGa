@@ -24,9 +24,19 @@ import app.gagachat.core.network.dto.NotificationRow
 import app.gagachat.core.network.dto.SavedMessageInsert
 import app.gagachat.core.network.dto.SavedMessageRow
 import app.gagachat.core.network.dto.UserRow
+import app.gagachat.core.model.VirtualCardAvailability
+import app.gagachat.core.network.dto.VirtualCardInterestResponse
+import app.gagachat.core.network.dto.VirtualCardInterestRow
+import app.gagachat.core.network.dto.VirtualCardRefusal
+import app.gagachat.core.network.dto.VirtualCardResponse
+import app.gagachat.core.network.dto.VirtualCardRow
+import app.gagachat.core.model.VirtualCardSnapshot
+import app.gagachat.core.network.dto.WalletClientFlagsRow
 import app.gagachat.core.network.dto.WalletRow
+import app.gagachat.core.network.dto.toDomain
 import app.gagachat.core.network.dto.WalletTransactionRow
 import app.gagachat.core.network.dto.LiveKitTokenResponse
+import app.gagachat.core.network.error.RpcAvailability
 import app.gagachat.core.network.session.SessionStore
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -40,8 +50,10 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.JsonArray
@@ -75,6 +87,16 @@ class SupabaseRestApi @Inject constructor(
     }
 
     private fun iso(epochMillis: Long): String = Instant.ofEpochMilli(epochMillis).toString()
+
+    /**
+     * Tolerant decoder for the small virtual-card payloads (flags, refusals).
+     * Kept local so a schema addition on the server can never crash the wallet.
+     */
+    private val virtualCardJson = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        explicitNulls = false
+    }
 
     // Account-wide privacy is saved atomically on the server, never as another
     // account's device preference. RPC returns the resulting merged document.
@@ -1075,6 +1097,139 @@ class SupabaseRestApi @Inject constructor(
                 },
             )
         }.body()
+
+    // ---- Virtual card ----
+
+    /**
+     * The four client-visible money flags, read from `rpc/wallet_client_flags()`.
+     *
+     * Reading the RPC (rather than the `wallet_feature_flags` table, which is
+     * `revoke all` for clients) keeps a single definition of "enabled" for the
+     * app, the Edge Function and any future SQL path.
+     *
+     * A backend that has not been migrated yet answers 404/PGRST202; that is not
+     * an error the user should see, it just means every flag is off. Any other
+     * failure propagates so a real outage is not silently reported as "off".
+     */
+    suspend fun getWalletClientFlags(): WalletClientFlagsRow {
+        val element: JsonElement = try {
+            client.post("${config.restUrl}/rpc/wallet_client_flags") {
+                auth()
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject { })
+            }.body()
+        } catch (missing: ResponseException) {
+            if (RpcAvailability.isUnavailable(missing)) return WalletClientFlagsRow()
+            throw missing
+        }
+        // PostgREST returns a JSON array for a `RETURNS TABLE` function and a bare
+        // object for a composite return; accept both so the shape cannot break
+        // the wallet screen.
+        val obj = when (element) {
+            is JsonArray -> element.firstOrNull() as? JsonObject
+            is JsonObject -> element
+            else -> null
+        } ?: return WalletClientFlagsRow()
+        return runCatching {
+            virtualCardJson.decodeFromJsonElement(WalletClientFlagsRow.serializer(), obj)
+        }.getOrElse { WalletClientFlagsRow() }
+    }
+
+    /**
+     * Reads the caller's cards through `rpc/virtual_cards_for_me()`, which is a
+     * fixed SECURITY DEFINER projection of display metadata only (no PAN, no
+     * CVV, no issuer ids).
+     */
+    suspend fun getVirtualCards(userId: String): List<VirtualCardRow> = try {
+        client.post("${config.restUrl}/rpc/virtual_cards_for_me") {
+            walletAuth(userId)
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { })
+        }.body()
+    } catch (missing: ResponseException) {
+        if (RpcAvailability.isUnavailable(missing)) emptyList() else throw missing
+    }
+
+    /**
+     * Asks the `virtual-card` function for the caller's card, or for issuance.
+     *
+     * A refusal is a normal answer, not a transport error: the function replies
+     * 503 while the programme is off and 200 with `available = false` when the
+     * programme is on but the user is not eligible. Both are converted into a
+     * [VirtualCardSnapshot] carrying the server's own reason code and copy, so
+     * the UI can explain the state without inventing anything.
+     */
+    suspend fun requestVirtualCard(userId: String): VirtualCardSnapshot {
+        val response = try {
+            client.post("${config.functionsUrl}/virtual-card") {
+                walletAuth(userId)
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject { })
+            }.body<VirtualCardResponse>()
+        } catch (refused: ResponseException) {
+            // Not our JSON shape (e.g. a gateway 502): a real transport failure.
+            val refusal = refused.refusalBody() ?: throw refused
+            return VirtualCardSnapshot(
+                availability = VirtualCardAvailability(
+                    enabled = false,
+                    reason = refusal.reason ?: refusal.error,
+                    message = refusal.message ?: refusal.error,
+                    kycSource = refusal.kycSource,
+                ),
+                cards = emptyList(),
+            )
+        }
+        val cards = listOfNotNull(response.card?.toDomain())
+        return VirtualCardSnapshot(
+            availability = VirtualCardAvailability(
+                enabled = response.available,
+                reason = response.reason,
+                message = response.message,
+                kycSource = response.kycSource,
+            ),
+            cards = cards,
+        )
+    }
+
+    /**
+     * Reads the caller's own waitlist row, if any. RLS restricts the table to
+     * `select`/`insert` of the caller's own row, so this can never see anyone
+     * else's note.
+     */
+    suspend fun getCardInterest(userId: String): VirtualCardInterestRow? = try {
+        client.get("${config.restUrl}/virtual_card_interest") {
+            walletAuth(userId)
+            parameter("select", "status,note,created_at")
+            parameter("user_id", "eq.$userId")
+            parameter("limit", 1)
+        }.body<List<VirtualCardInterestRow>>().firstOrNull()
+    } catch (missing: ResponseException) {
+        // Table not deployed yet, or the caller has no row: both mean "not on
+        // the list", not an error worth showing.
+        if (RpcAvailability.isUnavailable(missing) || missing.response.status.value == 404) null
+        else throw missing
+    }
+
+    /**
+     * Joins the virtual-card waitlist. The function only answers
+     * `recorded = true` once the row exists, so a failure here is surfaced to
+     * the caller instead of being reported as success.
+     */
+    suspend fun registerCardInterest(userId: String, note: String?): VirtualCardInterestResponse =
+        client.post("${config.functionsUrl}/virtual-card/interest") {
+            walletAuth(userId)
+            contentType(ContentType.Application.Json)
+            setBody(
+                buildJsonObject {
+                    if (!note.isNullOrBlank()) put("note", note.trim())
+                },
+            )
+        }.body()
+
+    /** Best-effort parse of a refusal body; `null` when it is not our JSON shape. */
+    private suspend fun ResponseException.refusalBody(): VirtualCardRefusal? = runCatching {
+        virtualCardJson.decodeFromString(VirtualCardRefusal.serializer(), response.bodyAsText())
+    }.getOrNull()
 
     // ---- Groups ----
 

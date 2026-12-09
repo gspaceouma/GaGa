@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gagachat.core.model.CoinActivity
-import app.gagachat.core.model.CoinActivityType
 import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.state.GagaStateHost
 import app.gagachat.core.ui.theme.GagaDimens
@@ -56,8 +55,11 @@ fun WalletActivityScreen(
     val hasMore by viewModel.hasMoreActivity.collectAsStateWithLifecycle()
     val loadingMore by viewModel.loadingMore.collectAsStateWithLifecycle()
 
-    var filter by rememberSaveable { mutableStateOf("All") }
+    // The chip selection is persisted as its label so a process death restores
+    // the same filter; `fromLabel` is the single place that maps it back.
+    var filterLabel by rememberSaveable { mutableStateOf(WalletActivityFilter.ALL.label) }
     var query by rememberSaveable { mutableStateOf("") }
+    val filter = WalletActivityFilter.fromLabel(filterLabel)
     var receipt by remember { mutableStateOf<CoinActivity?>(null) }
     val clipboard = LocalClipboardManager.current
 
@@ -76,22 +78,7 @@ fun WalletActivityScreen(
             emptyTitle = "No wallet activity",
             emptyDescription = "Completed coin transactions will appear here.",
         ) { ui ->
-            val visible = ui.activity
-                .filter { entry ->
-                    when (filter) {
-                        "Sent" -> entry.type in listOf(CoinActivityType.SENT, CoinActivityType.SPEND)
-                        "Received" -> entry.type in listOf(
-                            CoinActivityType.RECEIVED,
-                            CoinActivityType.TOPUP,
-                            CoinActivityType.REWARD,
-                            CoinActivityType.REFUND,
-                        )
-                        else -> true
-                    }
-                }
-                .filter { entry ->
-                    query.isBlank() || entry.searchText().contains(query.trim(), ignoreCase = true)
-                }
+            val visible = filterActivities(ui.activity, filter, query)
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -116,11 +103,11 @@ fun WalletActivityScreen(
                 }
                 item(key = "filters") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("All", "Sent", "Received").forEach { label ->
+                        WalletActivityFilter.options.forEach { option ->
                             FilterChip(
-                                selected = filter == label,
-                                onClick = { filter = label },
-                                label = { Text(label) },
+                                selected = filter == option,
+                                onClick = { filterLabel = option.label },
+                                label = { Text(option.label) },
                             )
                         }
                     }
@@ -140,7 +127,8 @@ fun WalletActivityScreen(
                             )
                             Text(
                                 if (query.isNotBlank()) "No matching activity"
-                                else "No ${if (filter == "All") "coin" else filter.lowercase()} activity",
+                                else if (filter == WalletActivityFilter.ALL) "No coin activity"
+                                else "No ${filter.label.lowercase()} activity",
                                 Modifier.padding(top = 8.dp),
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -162,7 +150,7 @@ fun WalletActivityScreen(
                         }
                     }
 
-                    if (hasMore && filter == "All" && query.isBlank()) {
+                    if (hasMore && filter == WalletActivityFilter.ALL && query.isBlank()) {
                         item(key = "load-more") {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 if (loadingMore) {
@@ -187,13 +175,4 @@ fun WalletActivityScreen(
             onCopy = { clipboard.setText(AnnotatedString(entry.id)) },
         )
     }
-}
-
-private fun CoinActivity.searchText(): String = buildString {
-    append(amount)
-    append(' ')
-    append(id)
-    if (!note.isNullOrBlank()) { append(' '); append(note) }
-    if (!counterpartyName.isNullOrBlank()) { append(' '); append(counterpartyName) }
-    if (!counterpartyId.isNullOrBlank()) { append(' '); append(counterpartyId) }
 }

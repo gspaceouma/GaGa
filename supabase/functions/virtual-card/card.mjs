@@ -152,16 +152,79 @@ export function toStoredCard(card) {
  *
  * Fails closed on every axis. `kycStatus` is the issuer's answer, never a
  * client claim, and `flags` comes from the server-side flag table.
+ *
+ * `kycSource` names *where* the KYC answer came from. It is required on
+ * purpose: before this parameter existed the caller passed the literal string
+ * "unknown" and the function treated that as a normal pending check. That made
+ * a build with no KYC integration look one flag flip away from issuing cards.
+ * A missing source is now its own reason code, so the honest answer is
+ * "KYC_SOURCE_NOT_CONFIGURED" rather than a vague "KYC_REQUIRED".
  */
-export function decideIssuance({ flags, kycStatus }) {
+export function decideIssuance({ flags, kycStatus, kycSource }) {
   const enabled = flags?.virtual_card === true;
   if (!enabled) return { allowed: false, reason: "VIRTUAL_CARD_DISABLED" };
   if (flags?.virtual_card_funding !== true) {
     // Card can be issued but cannot be funded from the wallet yet.
     return { allowed: false, reason: "VIRTUAL_CARD_FUNDING_DISABLED" };
   }
+  if (kycSource !== "issuer") {
+    return { allowed: false, reason: "KYC_SOURCE_NOT_CONFIGURED" };
+  }
   if (kycStatus !== "approved") return { allowed: false, reason: "KYC_REQUIRED" };
   return { allowed: true, reason: null };
+}
+
+/**
+ * One sentence per reason code, so the client and the API agree on what the
+ * user is told. Keeping the copy here (rather than in the Android string
+ * resources and again in the function) means a new reason cannot ship with a
+ * blank explanation.
+ */
+export const REASON_MESSAGES = {
+  VIRTUAL_CARD_DISABLED:
+    "Virtual cards are not available yet. No card is issued and no money moves.",
+  VIRTUAL_CARD_FUNDING_DISABLED:
+    "A card can be issued, but loading money onto it is not enabled yet.",
+  KYC_SOURCE_NOT_CONFIGURED:
+    "Identity verification is not connected yet, so a card cannot be issued.",
+  KYC_REQUIRED: "Identity verification must be approved before a card can be issued.",
+};
+
+/** Human sentence for a reason code; never invents one for an unknown code. */
+export function describeReason(reason) {
+  return REASON_MESSAGES[reason] ?? null;
+}
+
+/** Maximum length of the optional waitlist note; matches the SQL CHECK. */
+export const INTEREST_NOTE_MAX = 280;
+
+/**
+ * Normalise the optional note on a waitlist request.
+ *
+ * Returns an error rather than truncating: silently cutting a user's message
+ * is the kind of small dishonesty this module exists to avoid.
+ */
+export function normaliseInterestNote(note) {
+  if (note === null || note === undefined) return { ok: true, note: null };
+  if (typeof note !== "string") return { ok: false, reason: "NOTE_INVALID" };
+  const trimmed = note.trim();
+  if (trimmed.length === 0) return { ok: true, note: null };
+  if (trimmed.length > INTEREST_NOTE_MAX) return { ok: false, reason: "NOTE_TOO_LONG" };
+  return { ok: true, note: trimmed };
+}
+
+/**
+ * Client-facing waitlist row. Whitelisted like the card view: the note is the
+ * user's own text, but the row is projected explicitly so a future column
+ * (an internal triage field, an assignee) cannot leak.
+ */
+export function toPublicInterest(row) {
+  if (!row) return null;
+  return {
+    status: row.status ?? "waiting",
+    note: row.note ?? null,
+    created_at: row.created_at ?? null,
+  };
 }
 
 /**
