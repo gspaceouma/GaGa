@@ -177,8 +177,15 @@ with 680 entries. Both carry certificate
 
 | Artifact | Size | SHA-256 |
 | --- | --- | --- |
-| `GaGa-2.14.0-release.apk` | 52,641,794 bytes | `cb2d82c0bc0b814efc064d598c1b6671f1f6776554554a0915078d6223e5624c` |
-| `GaGa-2.14.0-release.aab` | 40,808,861 bytes | `81752ce0d075610861fdb9bb4e7c37bc3fb4338bd48f943e9a6195d3d8dcfd0e` |
+| `GaGa-2.14.0-release.apk` | 52,641,794 bytes | `05dbb371436cb84da790f80f540e58c9af8980119ae4e7f038c71ff2cf44a3cb` |
+| `GaGa-2.14.0-release.aab` | 40,808,859 bytes | `0e05023eab721906719ae3111163f1e47c6547b2a9a6f3493468f198b44eb0b6` |
+
+These hashes are from the final green run on this branch (commit `20970eb`).
+Android release builds are **not** byte-reproducible — signing timestamps and
+zip ordering change between runs — so a rebuild of the same commit produces
+different hashes and the same certificate. Always publish the checksum of the
+exact file you upload, which is what `app-updates/android.json`,
+`download.html` and `downloads/releases/2.14.0/SHA256SUMS.txt` now carry.
 
 Both are minified with R8 and resource-shrunk. The unsigned intermediates
 (`GaGa-2.14.0-release-unsigned.apk`, `-unsigned.aab`) and the size-limited
