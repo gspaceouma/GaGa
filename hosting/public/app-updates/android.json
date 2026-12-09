@@ -9,7 +9,7 @@
   "channels": {
     "apk": {
       "versionCode": 95,
-      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.15.0/GaGa-2.15.0-release.apk",
+      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.15.0-build95/GaGa-2.15.0-release.apk",
       "sha256": "37e7efec76abbcab09580e4e799bec24fb2a7923ad464f4498365548857bc6a3",
       "signingCertSha256": "c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91",
       "sizeBytes": 52674563
