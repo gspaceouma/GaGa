@@ -29,4 +29,16 @@ Tracked against PR #190 (draft) on `design/gaga-premium-final-ui-2026-12-01`.
        Outstanding: device/instrumented security testing.
 7. [ ] Signed APK/AAB + certificate verification + physical devices
        — blocked: production keystore is only in GitHub Actions secrets.
-8. [ ] Play Store release preparation
+8. [~] Play production listing assets — **done for 2.12.0 / versionCode 92**
+   - Store graphics are now generated, not hand-maintained: `play/make_icon.py`
+     renders the 512x512 icon from the launcher vector (gradient + white glyph,
+     no alpha) and `play/make_feature_graphic.py` renders the 1024x500 feature
+     graphic in Aurora Noir. Both are 24-bit RGB as the Play Console requires.
+   - `play/store-listing.md`, `play/README.md` and all of `play/console-kit/`
+     were refreshed to 2.12.0 / versionCode 92, and the upload key reference was
+     corrected to the current `c8c02d08…` identity (the previous one was lost on
+     2026-12-04).
+   - Still outstanding: real device screenshots from the signed build
+     (`play/screenshots/` is empty), the signed AAB itself (blocked on the
+     keystore living only in GitHub Actions secrets), and the closed test with
+     12+ testers that new personal Play accounts require.

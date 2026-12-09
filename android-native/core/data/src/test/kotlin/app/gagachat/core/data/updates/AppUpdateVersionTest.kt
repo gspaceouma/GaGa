@@ -196,6 +196,24 @@ class AppUpdateVersionTest {
         assertTrue(AppUpdateRepository.isAllowedDestination("https://oumaga-chat-app.web.app/download"))
     }
 
+    @Test fun playStoreUrlIsTheListingForThisPackageAndIsAllowed() {
+        // GaGa is published on Play, so the Play channel must point at the real
+        // listing. Sending a Play install to the website APK cannot work: Play
+        // re-signs with the managed deployment key, so the download is rejected
+        // with "App not installed" and the user is stuck.
+        assertEquals(
+            "https://play.google.com/store/apps/details?id=gagachat.app",
+            AppUpdateRepository.PLAY_STORE_URL,
+        )
+        assertTrue(AppUpdateRepository.isAllowedDestination(AppUpdateRepository.PLAY_STORE_URL))
+    }
+
+    @Test fun playListingUrlIsNotAnApkDownload() {
+        // Opening the listing is a store hand-off, never an in-app install.
+        val update = update(channel = GaGaUpdate.CHANNEL_PLAY, url = AppUpdateRepository.PLAY_STORE_URL)
+        assertFalse(update.isInAppInstallable)
+    }
+
     @Test fun retiredCustomDomainIsNoLongerAnAllowedDestination() {
         // The custom domain was removed from the product; nothing may hand a
         // browser to it again, even if an old manifest still names it.
