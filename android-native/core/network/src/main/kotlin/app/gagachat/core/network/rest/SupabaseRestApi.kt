@@ -30,7 +30,7 @@ import app.gagachat.core.network.dto.VirtualCardInterestRow
 import app.gagachat.core.network.dto.VirtualCardRefusal
 import app.gagachat.core.network.dto.VirtualCardResponse
 import app.gagachat.core.network.dto.VirtualCardRow
-import app.gagachat.core.network.dto.VirtualCardSnapshot
+import app.gagachat.core.model.VirtualCardSnapshot
 import app.gagachat.core.network.dto.WalletClientFlagsRow
 import app.gagachat.core.network.dto.WalletRow
 import app.gagachat.core.network.dto.toDomain
