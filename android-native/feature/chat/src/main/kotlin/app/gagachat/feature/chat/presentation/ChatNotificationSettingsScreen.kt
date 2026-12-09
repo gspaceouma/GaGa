@@ -233,7 +233,7 @@ fun ChatNotificationSettingsScreen(
             options = MUTE_OPTIONS,
             selected = null,
             onDismiss = { openDialog = null },
-            onSelect = { (_, durationMs) ->
+            onSelect = { durationMs ->
                 openDialog = null
                 if (durationMs == null) viewModel.setMutedUntil(null) else viewModel.muteFor(durationMs)
             },
@@ -329,10 +329,17 @@ private const val DIALOG_PREVIEW = "preview"
 private const val DIALOG_MUTE = "mute"
 
 /** `null` duration clears the mute. Order is shortest first, "Off" last. */
-private val MUTE_OPTIONS: List<Pair<String, Long?>> = listOf(
-    "1 hour" to 60L * 60_000L,
-    "8 hours" to 8L * 60L * 60_000L,
-    "24 hours" to 24L * 60L * 60_000L,
-    "1 week" to 7L * 24L * 60L * 60_000L,
-    "Off" to null,
+/**
+ * Mute durations offered in the dialog.
+ *
+ * Order matters: [ChoiceDialog] takes `List<Pair<T, String>>` — the *value*
+ * first and the label second — so these pairs are `durationMillis to label`.
+ * `null` means "turn the mute off".
+ */
+private val MUTE_OPTIONS: List<Pair<Long?, String>> = listOf(
+    60L * 60_000L to "1 hour",
+    8L * 60L * 60_000L to "8 hours",
+    24L * 60L * 60_000L to "24 hours",
+    7L * 24L * 60L * 60_000L to "1 week",
+    null to "Off",
 )
