@@ -303,15 +303,25 @@ class AppUpdateRepository @Inject constructor(
             MANIFEST_URL,
         )
         private const val PLAY_PACKAGE = "com.android.vending"
+
         /**
-         * Where a Play-installed copy is sent to update.
+         * Canonical Play listing for this package.
          *
-         * GaGa has no Play listing: `play.google.com/store/apps/details?id=gagachat.app`
-         * answers 404, so the old destination dropped every Play-channel user on a
-         * dead page. The Firebase Hosting download page is the one install surface
-         * that actually exists, so it is the fallback for both channels.
+         * This is the only destination that is correct for a Play-installed copy.
+         * Handing a Play user the website APK would be actively harmful: the
+         * website build is signed with the upload key while Play re-signs with
+         * the managed deployment key, so Android rejects the download with
+         * "App not installed" and the user has no way to update at all.
+         *
+         * Opening this URL with `ACTION_VIEW` lets the Play Store app handle it
+         * directly (it intercepts `play.google.com` links), so the user lands on
+         * the listing with the Update button already in front of them. GaGa
+         * never downloads or installs anything itself.
          */
-        private const val PLAY_DESTINATION = "https://oumaga-chat-app.web.app/download"
+        const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=gagachat.app"
+
+        /** Where a Play-installed copy is sent to update. */
+        private const val PLAY_DESTINATION = PLAY_STORE_URL
 
         /**
          * Browser fallback for direct-download installs. This used to be the

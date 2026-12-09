@@ -111,7 +111,11 @@ fun AppUpdateScreen(
                         InfoBlock(
                             icon = Icons.Outlined.SystemUpdate,
                             title = if (update.required) "Update required" else "Update available",
-                            body = "GaGa Chat ${update.versionName} is ready to download.",
+                            body = if (update.channel == GaGaUpdate.CHANNEL_PLAY) {
+                                "GaGa Chat ${update.versionName} is available on Google Play."
+                            } else {
+                                "GaGa Chat ${update.versionName} is ready to download."
+                            },
                             tint = MaterialTheme.colorScheme.primary,
                         )
                         if (update.releaseNotes.isNotBlank()) {
@@ -140,8 +144,16 @@ fun AppUpdateScreen(
                         )
                         Spacer(Modifier.height(GagaDimens.space8))
                         GagaPrimaryButton(
-                            text = "Open official download",
-                            leadingIcon = Icons.Outlined.Download,
+                            text = if (update.channel == GaGaUpdate.CHANNEL_PLAY) {
+                                "Open Google Play"
+                            } else {
+                                "Open official download"
+                            },
+                            leadingIcon = if (update.channel == GaGaUpdate.CHANNEL_PLAY) {
+                                Icons.Outlined.SystemUpdate
+                            } else {
+                                Icons.Outlined.Download
+                            },
                             modifier = Modifier.padding(horizontal = GagaDimens.space16),
                             onClick = {
                                 // Destination is chosen by AppUpdateRepository, never by

@@ -68,7 +68,7 @@ fun LocationPreviewDialog(
 ) {
     var latitude by remember(preview) { mutableDoubleStateOf(preview.latitude) }
     var longitude by remember(preview) { mutableDoubleStateOf(preview.longitude) }
-    var zoom by remember(preview) { mutableIntStateOf(16) }
+    var zoom by remember(preview) { mutableIntStateOf(17) }
     var query by remember { mutableStateOf("") }
     var searchBusy by remember { mutableStateOf(false) }
     var showingSearchResults by remember { mutableStateOf(false) }
@@ -186,10 +186,10 @@ fun LocationPreviewDialog(
                         onZoomChanged = { zoom = it },
                     )
                     Column(Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
-                        FilledTonalIconButton(onClick = { zoom = (zoom + 1).coerceAtMost(18) }) {
+                        FilledTonalIconButton(onClick = { zoom = (zoom + 1).coerceAtMost(MAP_MAX_ZOOM) }) {
                             Icon(Icons.Default.Add, contentDescription = "Zoom in")
                         }
-                        FilledTonalIconButton(onClick = { zoom = (zoom - 1).coerceAtLeast(3) }) {
+                        FilledTonalIconButton(onClick = { zoom = (zoom - 1).coerceAtLeast(MAP_MIN_ZOOM) }) {
                             Icon(Icons.Outlined.Remove, contentDescription = "Zoom out")
                         }
                         FilledTonalIconButton(

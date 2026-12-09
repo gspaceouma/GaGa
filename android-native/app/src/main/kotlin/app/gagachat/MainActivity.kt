@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
                 this@MainActivity.applyRecentsProtection(hidePreview = appLockEnabled && appLockHideRecents)
             }
             val paletteId by settingsPreferences.themePalette
-                .collectAsStateWithLifecycle(initialValue = GagaPalette.EMERALD.id)
+                .collectAsStateWithLifecycle(initialValue = GagaPalette.AURORA.id)
             val session by appViewModel.session.collectAsStateWithLifecycle()
 
             val darkTheme = when (themeMode) {

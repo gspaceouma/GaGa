@@ -97,9 +97,9 @@ import app.gagachat.core.ui.theme.GagaOnGold
 import app.gagachat.core.ui.theme.GagaDimens
 import app.gagachat.core.ui.theme.MessengerTokens
 import app.gagachat.core.ui.theme.MediaLabelScrim
-import app.gagachat.core.ui.theme.GagaGreen
-import app.gagachat.core.ui.theme.GagaGreenDeep
-import app.gagachat.core.ui.theme.GagaGreenContainer
+import app.gagachat.core.ui.theme.GagaBrand
+import app.gagachat.core.ui.theme.GagaBrandDeep
+import app.gagachat.core.ui.theme.GagaBrandContainer
 import app.gagachat.core.ui.util.TimeFormat
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
@@ -1298,7 +1298,7 @@ internal fun ProfileWalletCard(
             .fillMaxWidth()
             .padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space8)
             .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(GagaGreen, GagaGreenDeep)))
+            .background(Brush.linearGradient(listOf(GagaBrand, GagaBrandDeep)))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = GagaDimens.space16, vertical = GagaDimens.space16),
         verticalAlignment = Alignment.CenterVertically,

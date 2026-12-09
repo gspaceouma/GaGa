@@ -36,10 +36,13 @@ from PIL import Image, ImageDraw, ImageFont
 
 # --- Brand + canvas constants -------------------------------------------------
 W, H = 1080, 1920            # 9:16, within Play's allowed range
-GREEN = (0x00, 0xC3, 0x00)   # gaga_green (matches the launcher icon)
-GREEN_DARK = (0x07, 0x5F, 0x3B)
+# Design system v4 "Aurora Noir". These mirror BrandGradientStartLight and
+# GagaBrandDeep in core/ui/theme/Color.kt so the framed captures sit on the same
+# gradient as the launcher icon and the feature graphic.
+BRAND_TOP = (0x5B, 0x4B, 0xE8)      # BrandGradientStartLight
+BRAND_BOTTOM = (0x2E, 0x25, 0x96)   # GagaBrandDeep
 WHITE = (0xFF, 0xFF, 0xFF)
-MUTED = (0xD9, 0xF2, 0xE3)
+MUTED = (0xBC, 0xB4, 0xFF)          # GagaBrandLight
 
 MARGIN = 72                  # canvas margin around the framed device
 CAPTION_TOP = 150            # space reserved for the caption band
@@ -64,8 +67,8 @@ def _font(candidates: list[str], size: int) -> ImageFont.FreeTypeFont:
 
 def _background() -> Image.Image:
     """Vertical brand gradient, 1080x1920, RGB."""
-    bg = Image.new("RGB", (W, H), GREEN)
-    top, bottom = GREEN, GREEN_DARK
+    bg = Image.new("RGB", (W, H), BRAND_TOP)
+    top, bottom = BRAND_TOP, BRAND_BOTTOM
     for y in range(H):
         t = y / (H - 1)
         row = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3))

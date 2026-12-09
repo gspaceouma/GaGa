@@ -1,4 +1,4 @@
-# GaGa 2.9.0 — Google Play Console upload checklist
+# GaGa 2.12.0 — Google Play Console upload checklist
 
 Everything in this folder is what you upload or paste into Play Console.
 Work top to bottom; step 1 is the one that can block everything else.
@@ -9,38 +9,46 @@ Work top to bottom; step 1 is the one that can block everything else.
 
 | File | Where it goes in Play Console |
 |---|---|
-| `GaGa-2.9.0-release.aab` | Production → Create new release → Upload |
+| `GaGa-2.12.0-release.aab` | Production → Create new release → Upload |
 | `upload_certificate.pem` | Setup → App signing → Upload key certificate (only if you request an upload-key reset) |
-| `icon-512.png` | Store listing → App icon (512×512, 32-bit PNG) |
-| `feature-graphic-1024x500.png` | Store listing → Feature graphic (1024×500) |
+| `icon-512.png` | Store listing → App icon (512×512, 24-bit RGB) |
+| `feature-graphic-1024x500.png` | Store listing → Feature graphic (1024×500, 24-bit RGB) |
 | `screenshots/` | Store listing → Phone screenshots (2–8 images) |
 | `store-listing.md` | Copy/paste source for name, short + full description, What's new |
 | `DATA-SAFETY.md` | App content → Data safety |
 | `CONTENT-RATING.md` | App content → Content rating questionnaire |
 | `KEYSTORE-BACKUP.md` | Not uploaded — read it and back the keystore up today |
 
-Release facts: package `gagachat.app`, versionName `2.9.0`, versionCode `82`,
+Release facts: package `gagachat.app`, versionName `2.12.0`, versionCode `92`,
 minSdk 26 (Android 8.0), targetSdk 36, ABIs arm64-v8a + armeabi-v7a.
 
 ---
 
-## 1. Signing — DONE, upload key reset accepted
+## 1. Signing — the upload key was rotated on 2026-12-04
 
-The upload-key reset was requested and `upload_certificate.pem` was accepted by
-Play Console on 2026-12-03. Play will now accept `GaGa-2.9.0-release.aab`.
+The keystore password for the previous production key was lost on 2026-12-04 and
+PKCS12 offers no recovery path, so that identity can never sign anything again.
+A replacement RSA-4096 key was generated the same day under the **same alias**
+(`gaga-release`) and the same distinguished name, so no Gradle property or CI
+workflow had to change.
 
-Three distinct certificates are now in play. Keep them straight:
+`android-native/ci/signing-identities.json` is the single source of truth. Do
+not copy fingerprints out of old tickets or chat threads — read the registry.
 
-| Certificate | SHA-256 | Signs what |
-|---|---|---|
-| **Upload key** (`release.jks`, alias `gaga-release`) | `89:19:44:84:…:5B:40` | the AAB you upload, and the APK on gagachat.app |
-| **Play App Signing key** (Google-held, `deployment_cert.der`) | `E1:7E:C9:98:…:CC:31` | the APKs Google actually delivers to users |
-| ~~App Distribution test cert~~ | ~~`D8:C4:C3:EE:…:DD:B8`~~ | **retired** — AAB withdrawn from App Distribution |
+| Certificate | SHA-256 | SHA-1 | Signs what | Status |
+|---|---|---|---|---|
+| **Upload key** (`release.jks`, alias `gaga-release`) | `c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91` | `306feb31ad3da8f8dcb10ed148441a87c1ac7c7b` | the AAB you upload, and the APK on gagachat.app | **active** |
+| **Play App Signing key** (Google-held, `deployment_cert.der`) | `e17ec9981d7fe88406ec9b98cdb028af5b4515acdc5902d81a0d67b950f3cc31` | `b5fd2c337522776356dd15e3e5c195a31508c0ed` | the APKs Google actually delivers to users | verified |
+| ~~Old production key~~ | ~~`89194484…ca015b40`~~ | ~~`fec7d81d…20b9561`~~ | — | **lost 2026-12-04, never reinstate** |
+| ~~Legacy 2.8.20 key~~ | `dd6b6f16…5a19af13` | `cd2f9de5…e44bedf9` | 2.8.20 / versionCode 75 and earlier | retired, kept for App Links |
+| ~~Phantom `a51b9841…`~~ | — | — | **never signed a shipped artifact** | removed from the registry |
 
 Two live identities remain, plus the fingerprint from the Play Console Digital
 Asset Links snippet (`21:B8:D9:BF:…:92:55`) and the hybrid classical/PQC pair.
-`hosting/public/.well-known/assetlinks.json` now serves 17 fingerprints, all
-documented in `android-native/ci/assetlinks-trust.json`.
+`hosting/public/.well-known/assetlinks.json` currently serves **11**
+fingerprints in a single statement, all documented in
+`android-native/ci/assetlinks-trust.json`. Run
+`python3 ci/verify_assetlinks.py` after any signing change.
 
 **One consequence to be aware of:** the website APK is signed with the upload
 key, Play builds are signed with the Play key, so a user cannot cross-grade
@@ -58,7 +66,8 @@ retired:
 | SHA-1 | Signs | Needed for |
 |---|---|---|
 | `B5:FD:2C:33:75:22:77:63:56:DD:15:E3:E5:C1:95:A3:15:08:C0:ED` | Play App Signing key | every Play-installed build |
-| `FE:C7:D8:1D:74:38:AB:E6:3D:A2:B3:70:3B:70:AA:59:22:0B:95:61` | upload key | APKs sideloaded from gagachat.app |
+| `30:6F:EB:31:AD:3D:A8:F8:DC:B1:0E:D1:48:44:1A:87:C1:AC:7C:7B` | current upload key | APKs sideloaded from gagachat.app |
+| ~~`FE:C7:D8:1D…:22:0B:95:61`~~ | lost 2026-12-04 upload key | unused — safe to delete in Firebase |
 | ~~`10:DE:83:96…:5C:B4`~~ | App Distribution (retired) | unused — safe to delete in Firebase |
 
 ### Follow-up: capture the OAuth client IDs
@@ -68,7 +77,7 @@ be guessed, so the repo tracks the new hashes as *pending* in
 `android-native/ci/backend-public.json` and the build still uses the older
 `google-services.json`.
 
-Once the console shows all three fingerprints:
+Once the console shows all fingerprints:
 
 ```bash
 # 1. Download the refreshed file from
@@ -104,14 +113,24 @@ From `store-listing.md`:
 - **App name** (30 char max): `GaGa Chat: Messages & Calls`
 - **Short description** (80 char max) — copy the line marked "Short description".
 - **Full description** (4000 char max) — copy the block marked "Full description".
-- **App icon**: `icon-512.png`
-- **Feature graphic**: `feature-graphic-1024x500.png`
+- **App icon**: `icon-512.png` (512×512, 24-bit RGB, no alpha)
+- **Feature graphic**: `feature-graphic-1024x500.png` (1024×500, 24-bit RGB, no alpha)
 - **Phone screenshots**: 2–8 images, 320–3840 px, 16:9 to 9:16. See
-  `screenshots/README.md` — these must be captured from the real release build.
+  `screenshots/README.md` — these must be captured from the real release build
+  and framed with `../frame_screenshots.py`.
 - **Category**: Communication
 - **Contact email**: your verified Play contact email
 - **Website**: https://gagachat.app
 - **Privacy policy**: https://gagachat.app/privacy
+
+Both graphics are generated, never hand-edited. Regenerate them from the Aurora
+Noir brand tokens before uploading:
+
+```bash
+cd android-native/play
+python3 make_icon.py
+python3 make_feature_graphic.py
+```
 
 ---
 
@@ -137,14 +156,26 @@ From `store-listing.md`:
 ## 6. Upload the release
 
 1. **Production → Create new release**.
-2. Upload `GaGa-2.9.0-release.aab`.
-3. Release name: `2.9.0 (82)`.
+2. Upload `GaGa-2.12.0-release.aab`.
+3. Release name: `2.12.0 (92)`.
 4. Release notes: paste the "What's new" block from `store-listing.md`
    (Play allows 500 characters per language).
 5. **Save → Review release → Start rollout to Production**.
 
 If Play warns "This APK or App Bundle is signed with the wrong key", go back to
-step 1 — the upload-key reset has not completed yet.
+step 1 — the upload key registered in Play Console does not match the key that
+signed the bundle. Compare against `ci/release-signing-public.json` before
+retrying; do not re-generate a key to "fix" it.
+
+Before uploading, gate the artifact:
+
+```bash
+cd android-native
+python3 ci/verify_play_upload.py --version 2.12.0 \
+    --aab deliverables/GaGa-2.12.0-release.aab \
+    --apk deliverables/GaGa-2.12.0-release.apk \
+    --min-version-code 91
+```
 
 ---
 
@@ -162,17 +193,41 @@ step 1 — the upload-key reset has not completed yet.
   ```
 
   and upload the APK to Supabase Storage at
-  `gaga-app-releases/2.9.0/GaGa-2.9.0-release.apk` so the redirect resolves.
+  `gaga-app-releases/2.12.0/GaGa-2.12.0-release.apk` so the redirect resolves.
+- **Publish the Play channel in the update registry.** Until this is done, the
+  in-app updater will not prompt Play-installed users, because
+  `hosting/public/app-updates/android.json` still has
+  `channels.play.versionCode = 0`. Once the rollout is live, set it:
+
+  ```json
+  "play": { "versionCode": 92, "url": "https://play.google.com/store/apps/details?id=gagachat.app" }
+  ```
+
+  Then deploy hosting. The client reads the per-channel code
+  (`AppUpdateRepository.shouldOfferUpdate`), so a Play user is only prompted
+  once this number is real — an unpublished rollout never nags anyone.
+  Play-installed builds are sent to the listing, never to the website APK: Play
+  re-signs with the managed deployment key, so a sideloaded website APK would be
+  rejected with "App not installed".
+
 
 ---
 
 ## 8. Pre-flight numbers to sanity-check in the console
 
 ```
-versionCode            82
-versionName            2.9.0
+versionCode            92
+versionName            2.12.0
 minSdk                 26
 targetSdk              36
-APK SHA-256            2c3854eb7a2d389b3a7c447b2a5937cfd06a3fb3c380229ca06831e58ea2ec3c
-AAB SHA-256            741d9c1348fcb2c0a70547b008ac7293d200200cec7feabc299ac0b7d4dc5527
+APK SHA-256            <recompute after the signed build>
+AAB SHA-256            <recompute after the signed build>
+```
+
+The artifact digests are intentionally left blank: they are properties of the
+specific signed file, so any value written here would be stale the moment the
+build is re-run. Record them from the build log with:
+
+```bash
+sha256sum deliverables/GaGa-2.12.0-release.aab deliverables/GaGa-2.12.0-release.apk
 ```

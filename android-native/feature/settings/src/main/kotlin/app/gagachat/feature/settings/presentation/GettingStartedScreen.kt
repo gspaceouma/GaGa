@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.theme.GagaDimens
-import app.gagachat.core.ui.theme.GagaGreen
+import app.gagachat.core.ui.theme.GagaBrand
 import app.gagachat.core.ui.theme.GagaTeal
 
 /** One of GaGa's three headline advantages, re-surfaced from the first-run intro. */

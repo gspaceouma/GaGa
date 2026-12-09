@@ -66,8 +66,8 @@ import app.gagachat.core.ui.component.GagaListRow
 import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.state.GagaStateHost
 import app.gagachat.core.ui.theme.GagaDimens
-import app.gagachat.core.ui.theme.GagaGreen
-import app.gagachat.core.ui.theme.GagaGreenContainer
+import app.gagachat.core.ui.theme.GagaBrand
+import app.gagachat.core.ui.theme.GagaBrandContainer
 import app.gagachat.core.ui.util.TimeFormat
 
 /**

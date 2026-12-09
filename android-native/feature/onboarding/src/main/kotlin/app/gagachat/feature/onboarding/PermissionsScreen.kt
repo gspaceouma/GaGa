@@ -57,7 +57,7 @@ import app.gagachat.core.ui.component.GagaScaffold
 import app.gagachat.core.ui.component.GagaSecondaryButton
 import app.gagachat.core.ui.theme.GagaDimens
 import app.gagachat.core.ui.theme.GagaTheme
-import app.gagachat.core.ui.theme.GagaGreen
+import app.gagachat.core.ui.theme.GagaBrand
 
 /** One row on the permissions screen (reference screenshot 173528). */
 private data class PermissionEntry(
@@ -288,14 +288,14 @@ private fun PermissionRow(
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = null,
-                    tint = GagaGreen,
+                    tint = GagaBrand,
                     modifier = Modifier.size(GagaDimens.iconSmall),
                 )
                 Spacer(Modifier.width(GagaDimens.space4))
                 Text(
                     text = "Allowed",
                     style = MaterialTheme.typography.labelMedium,
-                    color = GagaGreen,
+                    color = GagaBrand,
                 )
             }
         } else {

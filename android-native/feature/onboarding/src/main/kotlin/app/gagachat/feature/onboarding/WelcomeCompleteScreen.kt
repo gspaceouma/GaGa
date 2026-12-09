@@ -36,7 +36,7 @@ import app.gagachat.core.ui.component.GagaLogo
 import app.gagachat.core.ui.component.GagaPrimaryButton
 import app.gagachat.core.ui.theme.GagaTheme
 import app.gagachat.core.ui.theme.GagaDimens
-import app.gagachat.core.ui.theme.GagaGreen
+import app.gagachat.core.ui.theme.GagaBrand
 import app.gagachat.core.ui.theme.GagaTeal
 
 private data class Recap(val icon: ImageVector, val tint: Color, val text: String)
@@ -55,7 +55,7 @@ fun WelcomeCompleteScreen(
     completionError: String? = null,
 ) {
     val recaps = listOf(
-        Recap(Icons.Outlined.ChatBubble, GagaGreen, "Message and call your friends in real time"),
+        Recap(Icons.Outlined.ChatBubble, GagaBrand, "Message and call your friends in real time"),
         Recap(Icons.AutoMirrored.Outlined.EventNote, GagaTeal, "Turn chats into tasks, events and reminders"),
         Recap(Icons.Filled.TaskAlt, GagaTheme.accents.violet, "Split bills, share location and check in safe"),
     )
@@ -77,7 +77,7 @@ fun WelcomeCompleteScreen(
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                GagaGreen.copy(alpha = 0.24f),
+                                GagaBrand.copy(alpha = 0.24f),
                                 Color.Transparent,
                             ),
                         ),

@@ -224,7 +224,7 @@ class SettingsPreferences @Inject constructor(
                 ThemeMode.LIGHT.name -> ThemeMode.LIGHT
                 ThemeMode.DARK.name -> ThemeMode.DARK
                 ThemeMode.SYSTEM.name -> ThemeMode.SYSTEM
-                // Fresh installs ship the Emerald Light identity; the user can
+                // Fresh installs ship the Aurora Light identity; the user can
                 // still switch to Dark or Follow-system in Appearance.
                 else -> ThemeMode.LIGHT
             }
@@ -326,7 +326,7 @@ class SettingsPreferences @Inject constructor(
      * invalidating an existing choice.
      */
     val themePalette: Flow<String> =
-        context.settingsDataStore.data.map { prefs -> prefs[themePaletteKey] ?: "emerald" }
+        context.settingsDataStore.data.map { prefs -> prefs[themePaletteKey] ?: "aurora" }
 
     suspend fun setThemePalette(value: String) =
         context.settingsDataStore.edit { it[themePaletteKey] = value }

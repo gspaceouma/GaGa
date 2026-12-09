@@ -113,7 +113,7 @@ import app.gagachat.core.ui.component.GagaAvatar
 import app.gagachat.core.ui.theme.GagaDimens
 import app.gagachat.core.ui.theme.MessengerTokens
 import app.gagachat.core.ui.theme.MediaLabelScrim
-import app.gagachat.core.ui.theme.GagaGreen
+import app.gagachat.core.ui.theme.GagaBrand
 import app.gagachat.core.ui.component.MessengerStatusCaption
 import app.gagachat.core.ui.theme.GagaTheme
 import app.gagachat.core.ui.theme.messageStatusCaption

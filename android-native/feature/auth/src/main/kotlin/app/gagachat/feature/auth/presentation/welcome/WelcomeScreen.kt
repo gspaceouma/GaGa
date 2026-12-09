@@ -38,7 +38,7 @@ import app.gagachat.core.ui.component.GagaPrimaryButton
 import app.gagachat.core.ui.component.GagaTextButton
 import app.gagachat.core.ui.theme.GagaTheme
 import app.gagachat.core.ui.theme.GagaDimens
-import app.gagachat.core.ui.theme.GagaGreen
+import app.gagachat.core.ui.theme.GagaBrand
 import app.gagachat.core.ui.theme.GagaTeal
 
 /** One of GaGa's three headline advantages shown on the Welcome screen. */
@@ -58,7 +58,7 @@ fun WelcomeRoute(
     val advantages = listOf(
         Advantage(
             icon = Icons.Outlined.ChatBubble,
-            tint = GagaGreen,
+            tint = GagaBrand,
             title = "Connect with People",
             description = "Message, call and share — one-to-one or in groups, all end-to-end in real time.",
         ),
@@ -93,7 +93,7 @@ fun WelcomeRoute(
                     .clip(RoundedCornerShape(percent = 50))
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(GagaGreen.copy(alpha = 0.18f), Color.Transparent),
+                            colors = listOf(GagaBrand.copy(alpha = 0.18f), Color.Transparent),
                         ),
                     ),
             )

@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="gaga_green">#00C300</color>
+    <!-- Design system v4 "Aurora Noir". Kept in sync with GagaBrand /
+         LightBackground in core/ui/theme/Color.kt. The retired #00C300 green
+         is gone; the pre-Compose window is now brand indigo. -->
+    <color name="gaga_green">#4338CA</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="gaga_window_background">#F7FBF8</color>
-    <color name="gaga_splash_background">#00C300</color>
+    <color name="gaga_window_background">#FAFAFC</color>
+    <color name="gaga_splash_background">#4338CA</color>
 </resources>

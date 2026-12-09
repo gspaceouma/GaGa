@@ -47,7 +47,7 @@ import app.gagachat.core.ui.theme.GagaTheme
  * Design: a clean surface bar with a single hairline separator beneath it, so
  * the header reads as a distinct zone from the scrolling content without the
  * heavy shadow of a default elevation. The brand wordmark is tinted with the
- * primary (green) accent on primary screens.
+ * primary accent on primary screens.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

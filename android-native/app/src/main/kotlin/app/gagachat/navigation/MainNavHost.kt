@@ -348,7 +348,7 @@ fun MainNavHost(pendingDeepLink: String?) {
 
 /**
  * The app-wide bottom navigation. A hairline divider separates it from content,
- * the selected tab gets a soft green pill indicator with a bold label, and each
+ * the selected tab gets a soft brand pill indicator with a bold label, and each
  * tab can carry its own live badge (unread chats / pending requests / missed
  * calls) so the user never misses a signal. Selected tabs use the filled icon
  * and unselected tabs the outlined variant, per the Material 3 spec.

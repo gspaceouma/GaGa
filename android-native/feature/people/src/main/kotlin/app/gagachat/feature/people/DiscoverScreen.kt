@@ -78,8 +78,8 @@ import app.gagachat.core.ui.component.GagaTextField
 import app.gagachat.core.ui.state.GagaStateHost
 import app.gagachat.core.ui.state.ScreenState
 import app.gagachat.core.ui.theme.GagaDimens
-import app.gagachat.core.ui.theme.GagaGreen
-import app.gagachat.core.ui.theme.GagaGreenContainer
+import app.gagachat.core.ui.theme.GagaBrand
+import app.gagachat.core.ui.theme.GagaBrandContainer
 import kotlinx.coroutines.launch
 
 /**

@@ -8,7 +8,7 @@ you can avoid it.
 This folder is empty because the sandbox that built the release has **no
 emulator and no physical device** — the Android SDK here contains only build
 tools, no system images, so `adb` has nothing to talk to. The screenshots must
-be captured from the real 2.9.0 build on a real device or an emulator you run
+be captured from the real 2.12.0 build on a real device or an emulator you run
 locally.
 
 ## Option A — real device (recommended, fastest)
@@ -16,7 +16,7 @@ locally.
 1. Install the release APK:
 
    ```bash
-   adb install -r GaGa-2.9.0-release.apk
+   adb install -r GaGa-2.12.0-release.apk
    ```
 
 2. Sign in with a test account that has a populated chat list, so the screens
@@ -43,7 +43,7 @@ sdkmanager "system-images;android-35;google_apis;arm64-v8a"
 avdmanager create avd -n gaga -k "system-images;android-35;google_apis;arm64-v8a"
 emulator -avd gaga -no-snapshot -gpu swiftshader_indirect &
 adb wait-for-device
-adb install -r GaGa-2.9.0-release.apk
+adb install -r GaGa-2.12.0-release.apk
 ```
 
 Use a Pixel-class AVD at 1080×2400 so the shots are 9:20, inside the allowed

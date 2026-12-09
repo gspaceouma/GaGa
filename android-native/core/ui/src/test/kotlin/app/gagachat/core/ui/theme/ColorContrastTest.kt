@@ -88,7 +88,7 @@ class ColorContrastTest {
     }
 
     @Test fun paleToolIconsAndDarkModeAccentsAreAdjustedOnTheirActualContainer() {
-        val accents = listOf(Color(0xFFDE8E48), Color(0xFFC4962C), Color(0xFF559A91), GagaGreen, Color(0xFF5268B5))
+        val accents = listOf(Color(0xFFDE8E48), Color(0xFFC4962C), Color(0xFF559A91), GagaBrand, Color(0xFF5268B5))
         for (scheme in listOf(LightColors, DarkColors)) {
             for (accent in accents) {
                 val background = accent.copy(alpha = .12f).compositeOver(scheme.surface)
@@ -98,7 +98,7 @@ class ColorContrastTest {
     }
 
     @Test fun readableAccentsStayUnchangedAndAlphaIsNotIgnored() {
-        assertEquals(GagaGreen, readableAccent(GagaGreen, Color.White))
+        assertEquals(GagaBrand, readableAccent(GagaBrand, Color.White))
         val faded = Color.Black.copy(alpha = .1f)
         assertTrue(contrastRatio(faded, Color.White) < 2.0)
         readable(readableAccent(faded, Color.White), Color.White)
@@ -159,7 +159,14 @@ class ColorContrastTest {
     }
 
     @Test fun avatarInitialsStayReadableOnBrightAndDarkColors() {
-        listOf(GagaGreen, GagaTeal, Color(0xFF43A047), Color(0xFF005C4B)).forEach {
+        // v4 jewel ramp (see Avatar.avatarPalette). Every entry must keep white
+        // initials legible, so we sample the full spread of hues, not just brand.
+        listOf(
+            Color(0xFF4338CA), Color(0xFF1B5FA8), Color(0xFF0B6E6E),
+            Color(0xFF6B3FD4), Color(0xFF5B2A86), Color(0xFFA63A87),
+            Color(0xFF8A6100), Color(0xFFB45309), Color(0xFF9A3412),
+            Color(0xFF3E4A6B), Color(0xFF1F4E5F),
+        ).forEach {
             readable(readableAccent(Color.White, it), it)
         }
     }
