@@ -17,7 +17,10 @@ Tracked against PR #190 (draft) on `design/gaga-premium-final-ui-2026-12-01`.
        compilation.
 4. [~] Chat, group and calling integration tests
        — calls 9, chat 66 unit tests pass; full suite 267/267 across 11 modules.
-       Groups has no unit tests. Instrumented integration tests need a device.
+       Groups now has 36 unit tests (35 new ViewModel tests for the create-group
+       composer and the group calendar, plus the circle-tool catalogue), and
+       `:core:model` covers the private contact-remark rules. Instrumented
+       integration tests still need a device.
 5. [ ] Wallet production architecture and verified providers
 6. [~] Security testing and release-readiness checks
        — static gates all pass (7/7); manifest, credentials, logging, network

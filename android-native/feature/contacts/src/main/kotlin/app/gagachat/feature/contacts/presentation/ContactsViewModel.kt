@@ -9,6 +9,7 @@ import app.gagachat.core.data.repository.ContactPhotoOverridesRepository
 import app.gagachat.core.data.repository.ConversationRepository
 import app.gagachat.core.data.repository.UserRepository
 import app.gagachat.core.model.ContactPhotoOverride
+import app.gagachat.core.model.ContactRemarkRules
 import app.gagachat.core.network.rest.SupabaseRestApi
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -126,28 +127,31 @@ class ContactsViewModel @Inject constructor(
     ) {
         val owner = authRepository.sessionFlow.value?.userId ?: return
         if (owner == contactId) return
+        // Normalise once and reuse for both the RPC payload and the optimistic
+        // state copy, so the list can never show a value the server rejected.
+        val normalized = PrivateContactRemark(
+            alias = ContactRemarkRules.alias(alias),
+            mobile = ContactRemarkRules.mobile(mobile),
+            tags = ContactRemarkRules.tags(tags),
+            remark = ContactRemarkRules.remark(remark),
+        )
         _state.update { it.copy(savingRemark = true, remarkError = null) }
         viewModelScope.launch {
             val saved = runCatching {
                 restApi.saveContactRemark(
                     ownerId = owner,
                     contactId = contactId,
-                    alias = alias.trim().take(64),
-                    mobile = mobile.trim().take(40),
-                    tags = tags.map { it.trim().take(32) }.filter { it.isNotBlank() }.distinct().take(16),
-                    remark = remark.trim().take(1200),
+                    alias = normalized.alias,
+                    mobile = normalized.mobile,
+                    tags = normalized.tags,
+                    remark = normalized.remark,
                 )
             }
             if (owner != authRepository.sessionFlow.value?.userId) return@launch
             _state.update {
                 if (saved.isSuccess) it.copy(
                     savingRemark = false,
-                    remarks = it.remarks + (contactId to PrivateContactRemark(
-                        alias = alias.trim().take(64),
-                        mobile = mobile.trim().take(40),
-                        tags = tags.map { v -> v.trim().take(32) }.filter { v -> v.isNotBlank() }.distinct().take(16),
-                        remark = remark.trim().take(1200),
-                    )),
+                    remarks = it.remarks + (contactId to normalized),
                 ) else it.copy(savingRemark = false, remarkError = "Couldn't save remark. Please retry.")
             }
             if (saved.isSuccess) onSaved()
