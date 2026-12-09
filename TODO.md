@@ -39,6 +39,29 @@
 - [x] Document exact owner steps — automated upload impossible from sandbox (403 on Android Publisher API)
 - [x] Deliver review report (`docs/REVIEW_2.13.0.md`)
 
+## 2.14.0 — Wallet + virtual card slice
+
+The 2.13.0 release left one honest gap: the client had no way to ask the server
+which money features were live, so the Wallet screen showed a static "Soon" badge
+that could not distinguish "no programme" from "not eligible yet". This slice
+closes that gap without turning anything on.
+
+- [x] Migration `20261204000400_wallet_client_flags.sql`: `wallet_client_flags()`
+      (four booleans, fixed shape), `virtual_cards_for_me()` (display projection),
+      `virtual_card_interest` (insert-only waitlist, two RLS policies)
+- [x] Edge Function: ordered issuance gates, server-owned reason copy, `/interest`
+      path, explicit `VIRTUAL_CARD_KYC_SOURCE`; 17 node tests
+- [x] SQL contract suite `supabase/tests/wallet_virtual_card_contract.sql` (read-only)
+- [x] Android model / DTO / repository / Hilt binding, all fail-closed
+- [x] `VirtualCardScreen`, `VirtualCardDetailScreen`, routes, server-driven Cards
+      section in `WalletScreen`, honest `requestTopUp()`
+- [x] Shared `WalletActivityFilter` used by both wallet screens
+- [x] `VirtualCardViewModelTest`, `WalletActivityFilterTest`, `WalletFeatureFlagsTest`
+- [x] `ci/check_wallet_flag_parity.py` + 11 tests, wired into `android-repair.yml`
+- [x] Rewrite `docs/VIRTUAL_CARD.md`; add `docs/WALLET_VIRTUAL_CARD_2.14.0.md`
+- [x] Bump to 2.14.0 (versionCode 94) across gradle, README, changelog, play kit
+- [ ] Push branch, open PR, green CI (CI compiles the Kotlin — this sandbox has no JDK)
+
 ## Owner-only actions (cannot be done from any sandbox)
 - [ ] Grant the service account Release manager on the app in Play Console, or supply a Play Developer API key
 - [ ] Add the 4 signing secrets to the repo per `ADD_TO_GITHUB.md`

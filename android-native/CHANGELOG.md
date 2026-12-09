@@ -4,6 +4,87 @@ All notable changes to the GaGa Chat native Android app are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.14.0] — versionCode 94
+
+**The wallet can now ask the server which money features are live, and says so
+honestly. Every flag is still OFF: no card is issued and no money moves. One
+additive migration, no column dropped, no signing change, so every 2.13.0
+install upgrades in place.**
+
+### Added
+
+- **`wallet_client_flags()`** (`supabase/migrations/20261204000400_wallet_client_flags.sql`)
+  — the only client-readable view of `public.wallet_feature_flags`. Returns
+  exactly `virtual_card`, `virtual_card_funding`, `coin_top_up`,
+  `real_money_p2p`. The fixed return shape is the security property: a column
+  added to the flag table later cannot leak through it. Execute is revoked from
+  `public` and `anon`.
+- **`virtual_cards_for_me()`** — a pinned display projection
+  `(id, brand, last4, exp_month, exp_year, status, currency, daily_limit,
+  created_at)` for the caller's own cards. A direct table read would return every
+  column, so a sensitive column added later would ship to the app unreviewed.
+- **`virtual_card_interest`** — a real waitlist. One row per user, an optional
+  note bounded to 280 characters, and `status` restricted to
+  `waiting | invited | declined | converted`. Exactly two RLS policies: select own
+  row, insert own row **as `waiting` only**. No update, no delete.
+- **`/interest` on the virtual-card Edge Function** with `409
+  VIRTUAL_CARD_AVAILABLE`, `422` for a bad note and `503
+  INTEREST_STORE_UNAVAILABLE`. A response is only `recorded: true` after the
+  insert committed.
+- **`VirtualCardScreen`** and **`VirtualCardDetailScreen`** with a route
+  (`wallet/cards`, `wallet/cards/{cardId}`). Display metadata only; the detail
+  screen states in words that GaGa does not store the card number.
+- **Server-driven Cards section** in the Wallet screen, replacing the static
+  "Soon" badge. Its subtitle is derived from real state: "1 card", "Available",
+  "Not available yet", or "Couldn't check" when the refresh failed.
+- **`WalletActivityFilter`**, shared by the wallet and the activity screen, so the
+  two cannot classify the same ledger row differently.
+- **`ci/check_wallet_flag_parity.py`** and its 11 tests, wired into
+  `android-repair.yml`: fails when the SQL flag seed, `WalletFeatureFlags` and
+  `WalletClientFlags`'s defaults disagree, in either direction.
+- **`supabase/tests/wallet_virtual_card_contract.sql`** — a read-only suite
+  asserting the functions' `prosecdef` flag, exact return columns, that `anon`
+  cannot execute them, that the projection contains no `pan`/`cvv`/`cvc`/
+  `card_number`/`issuer_card_id`/`issuer`/`user_id`, and that
+  `virtual_card_interest` has RLS with exactly two policies.
+
+### Changed
+
+- `decideIssuance` now fails closed through four ordered gates:
+  `VIRTUAL_CARD_DISABLED` → `VIRTUAL_CARD_FUNDING_DISABLED` →
+  `KYC_SOURCE_NOT_CONFIGURED` → `KYC_REQUIRED`. Reason copy is server-owned;
+  `describeReason` returns `null` for an unknown code rather than inventing one.
+- `VIRTUAL_CARD_KYC_SOURCE` must equal `"issuer"` for KYC to count as wired at
+  all. An unset or unrecognised value answers `KYC_SOURCE_NOT_CONFIGURED` instead
+  of assuming verification exists.
+- `normaliseInterestNote` **rejects** an over-long note rather than truncating it.
+- The wallet top-up button now calls `requestTopUp()` and reports that top-ups are
+  not enabled, instead of opening a sheet for a flow that does not exist.
+- The setup checklist uses real state (`cards.isNotEmpty()`,
+  `cardAvailability.enabled`) instead of constants.
+- `WalletViewModel` takes `VirtualCardRepository` and exposes `cards`,
+  `cardAvailability` and `cardStateLoaded`. A failed card refresh is silent so the
+  wallet stays usable, and `cardStateLoaded` lets the section say "Couldn't check"
+  rather than presenting the fail-closed default as a server answer.
+
+### Fixed
+
+- A held card is shown even when the programme flag is off. The flag gates *new
+  issuance*, not an instrument the user already has.
+- A card response that arrives after a sign-out or account switch is discarded
+  (account epoch) instead of being applied to the wrong user.
+- A refusal (`VIRTUAL_CARD_DISABLED`, `KYC_REQUIRED`) renders as content with the
+  server's own words, not as an error screen.
+- A failed waitlist write never reports success.
+
+### Docs
+
+- `docs/VIRTUAL_CARD.md` rewritten for 2.14.0: the honesty doctrine, the fixed
+  projections, the parity gate, and the ordered list of gates that must be
+  satisfied before any flag may be turned on.
+- `docs/WALLET_VIRTUAL_CARD_2.14.0.md` — the release review, including what could
+  **not** be verified in the sandbox (the Kotlin compile).
+
 ## [2.13.0] — versionCode 93
 
 **Settings that were stored but did nothing now do something. No database

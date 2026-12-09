@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.gagachat.core.common.network.NetworkMonitor
 import app.gagachat.core.common.result.AppResult
+import app.gagachat.core.data.repository.VirtualCardRepository
 import app.gagachat.core.data.repository.WalletRepository
 import app.gagachat.core.model.CoinActivity
 import app.gagachat.core.model.CoinActivityType
+import app.gagachat.core.model.VirtualCard
+import app.gagachat.core.model.VirtualCardAvailability
 import app.gagachat.core.model.Wallet
 import app.gagachat.core.ui.state.ScreenState
 import app.gagachat.core.ui.util.toScreenStateError
@@ -88,6 +91,7 @@ internal fun startOfCurrentMonthMillis(): Long {
 @HiltViewModel
 class WalletViewModel @Inject constructor(
     private val walletRepository: WalletRepository,
+    private val virtualCardRepository: VirtualCardRepository,
     private val networkMonitor: NetworkMonitor,
 ) : ViewModel() {
 
@@ -107,6 +111,23 @@ class WalletViewModel @Inject constructor(
     /** Drives the "load more" footer without blocking the list. */
     private val _loadingMore = MutableStateFlow(false)
     val loadingMore: StateFlow<Boolean> = _loadingMore.asStateFlow()
+
+    /**
+     * Cards the user holds, straight from the server projection. The wallet
+     * home screen renders these instead of a hard-coded "no cards" block, so a
+     * user who actually has a card sees it.
+     */
+    val cards: StateFlow<List<VirtualCard>> = virtualCardRepository.cards
+
+    /** The server's verdict on whether a card can be issued, plus its reason. */
+    val cardAvailability: StateFlow<VirtualCardAvailability> = virtualCardRepository.availability
+
+    /**
+     * False until the card state has been read at least once. The Cards section
+     * uses this to avoid presenting a fail-closed default as a server answer.
+     */
+    private val _cardStateLoaded = MutableStateFlow(false)
+    val cardStateLoaded: StateFlow<Boolean> = _cardStateLoaded.asStateFlow()
 
     private var loadJob: Job? = null
 
@@ -130,6 +151,18 @@ class WalletViewModel @Inject constructor(
             }
         }
         load()
+        loadCards()
+    }
+
+    /**
+     * Reads the card state. A failure here is deliberately silent: the wallet
+     * itself is still usable, and the Cards section falls back to the
+     * fail-closed "not available" copy rather than inventing a card.
+     */
+    private fun loadCards() {
+        viewModelScope.launch {
+            _cardStateLoaded.value = virtualCardRepository.refresh() is AppResult.Success
+        }
     }
 
     private fun load() {
@@ -158,7 +191,10 @@ class WalletViewModel @Inject constructor(
         }
     }
 
-    fun refresh() = load()
+    fun refresh() {
+        load()
+        loadCards()
+    }
 
     /**
      * Appends the next page of older ledger entries. Failures surface as a
@@ -180,14 +216,21 @@ class WalletViewModel @Inject constructor(
         }
     }
 
-    fun topUp(amount: Long) {
-        // Funding is intentionally not exposed: coins may only be credited by the
-        // provider-settlement webhook after a verified payment. There is no
-        // client-side balance write path, so we never fake a successful top-up.
+    /**
+     * The "Add" quick action.
+     *
+     * There is no client-side credit path: coins are only credited by the
+     * provider-settlement webhook after a verified payment. So the only honest
+     * answer to "add coins" is to say so, rather than open a fake checkout.
+     */
+    fun requestTopUp() {
         _topUpMessage.value = "Coin funding isn't available yet — top-ups are credited only " +
             "after a verified payment settlement. Use Daily Life → Money Book to record " +
             "personal expenses."
     }
+
+    /** Retained for callers that pass an amount; the amount is ignored by design. */
+    fun topUp(@Suppress("UNUSED_PARAMETER") amount: Long) = requestTopUp()
 
     fun consumeTopUpMessage() { _topUpMessage.value = null }
 }

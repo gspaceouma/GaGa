@@ -1,10 +1,11 @@
 /**
  * `virtual-card` Edge Function.
  *
- * Two entry points:
+ * Three entry points:
  *
  *   POST /functions/v1/virtual-card            (user JWT) — read the caller's
  *        card, or request issuance.
+ *   POST /functions/v1/virtual-card/interest   (user JWT) — join the waitlist.
  *   POST /functions/v1/virtual-card/webhook    (issuer, HMAC) — card lifecycle
  *        events. Verified, replay-protected, and stored for audit.
  *
@@ -14,6 +15,10 @@
  * the client must be able to render an honest "not available yet" state without
  * any chance of a half-issued card existing.
  *
+ * Every refusal carries a machine reason code *and* the sentence the user is
+ * shown (`describeReason`), so the app cannot drift into inventing its own
+ * explanation for a state the server chose.
+ *
  * No card data (PAN/CVV) is ever accepted, stored, logged, or returned. See
  * `card.mjs` for the guard rails and their tests.
  */
@@ -21,8 +26,11 @@
 import {
   assertNoCardData,
   decideIssuance,
+  describeReason,
+  normaliseInterestNote,
   parseEvent,
   toPublicCard,
+  toPublicInterest,
   toStoredCard,
   verifySignature,
 } from "./card.mjs";
@@ -33,6 +41,12 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("VIRTUAL_CARD_WEBHOOK_SECRET") ?? "";
 const ISSUER_API_URL = Deno.env.get("VIRTUAL_CARD_ISSUER_URL") ?? "";
 const ISSUER_API_KEY = Deno.env.get("VIRTUAL_CARD_ISSUER_KEY") ?? "";
+/**
+ * Where KYC answers come from. Only `issuer` is understood today; anything else
+ * (including unset) means there is no KYC integration, and the function says so
+ * instead of reporting a generic "pending" check.
+ */
+const KYC_SOURCE = Deno.env.get("VIRTUAL_CARD_KYC_SOURCE") ?? "";
 
 function json(payload: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -55,17 +69,54 @@ async function fetchTimed(path: string, init: RequestInit) {
   return fetch(path, { ...init, signal: AbortSignal.timeout(8500) });
 }
 
-/** Read both flags from the server-side table. Missing rows mean OFF. */
+/**
+ * Read the four client-visible flags from `wallet_client_flags()`.
+ *
+ * Using the RPC rather than selecting `wallet_feature_flags` keeps one
+ * definition of "enabled" for the app, the function and any future SQL path.
+ * A missing row or an unreachable database means OFF.
+ */
 async function readFlags(): Promise<Record<string, boolean>> {
-  const query = new URL(`${SUPABASE_URL}/rest/v1/wallet_feature_flags`);
-  query.searchParams.set("select", "flag,enabled");
-  query.searchParams.set("flag", "in.(virtual_card,virtual_card_funding)");
-  const response = await fetchTimed(query.toString(), { headers: serviceHeaders() }).catch(() => null);
+  const response = await fetchTimed(`${SUPABASE_URL}/rest/v1/rpc/wallet_client_flags`, {
+    method: "POST",
+    headers: serviceHeaders(),
+    body: "{}",
+  }).catch(() => null);
   if (!response?.ok) return {};
-  const rows = (await response.json()) as Array<{ flag: string; enabled: boolean }>;
-  const flags: Record<string, boolean> = {};
-  for (const row of rows) flags[row.flag] = row.enabled === true;
-  return flags;
+  const rows = (await response.json().catch(() => null)) as
+    | Array<Record<string, unknown>>
+    | Record<string, unknown>
+    | null;
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  if (!row || typeof row !== "object") return {};
+  return {
+    virtual_card: row.virtual_card === true,
+    virtual_card_funding: row.virtual_card_funding === true,
+    coin_top_up: row.coin_top_up === true,
+    real_money_p2p: row.real_money_p2p === true,
+  };
+}
+
+/**
+ * Ask the configured KYC source about a user.
+ *
+ * The returned `source` is what `decideIssuance` gates on, so a build with no
+ * KYC integration can never reach the issuance branch by accident.
+ */
+async function readKyc(userId: string): Promise<{ status: string; source: string }> {
+  if (KYC_SOURCE !== "issuer") return { status: "unknown", source: "none" };
+  if (!ISSUER_API_URL || !ISSUER_API_KEY) return { status: "unknown", source: "none" };
+  const response = await fetchTimed(
+    `${ISSUER_API_URL.replace(/\/$/, "")}/kyc/${encodeURIComponent(userId)}`,
+    { headers: { Authorization: `Bearer ${ISSUER_API_KEY}` } },
+  ).catch(() => null);
+  // A failed KYC lookup is not an approval. It is also not a reason to claim
+  // the user failed verification, so the status stays "unknown" and the reason
+  // code stays KYC_REQUIRED.
+  if (!response?.ok) return { status: "unknown", source: "issuer" };
+  const body = (await response.json().catch(() => null)) as { status?: unknown } | null;
+  const status = typeof body?.status === "string" ? body.status : "unknown";
+  return { status, source: "issuer" };
 }
 
 async function verifyUser(authorization: string): Promise<string | null> {
@@ -152,30 +203,92 @@ async function handleWebhook(req: Request): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// User endpoints
+// Waitlist
 // ---------------------------------------------------------------------------
-async function handleUser(req: Request): Promise<Response> {
-  const userId = await verifyUser(req.headers.get("Authorization") ?? "");
-  if (!userId) return json({ error: "AUTH_REQUIRED" }, 401);
-
+/**
+ * Record that this user wants a card when the programme opens.
+ *
+ * The response only says `recorded: true` when a row is actually in the
+ * database. A duplicate press is answered with `already_registered: true`
+ * rather than a second row or an error, because the user's intent is the same
+ * either way.
+ */
+async function handleInterest(req: Request, userId: string): Promise<Response> {
   const flags = await readFlags();
-  if (flags.virtual_card !== true) {
-    return json({ error: "VIRTUAL_CARD_DISABLED", available: false }, 503);
+  if (flags.virtual_card === true) {
+    // A waitlist for something that is already available is a dead end.
+    return json(
+      { recorded: false, error: "VIRTUAL_CARD_AVAILABLE", message: "Virtual cards are available now." },
+      409,
+    );
   }
 
-  const query = new URL(`${SUPABASE_URL}/rest/v1/virtual_cards`);
-  query.searchParams.set("select", "id,brand,last4,exp_month,exp_year,status,currency,daily_limit,created_at");
-  query.searchParams.set("user_id", `eq.${userId}`);
-  query.searchParams.set("order", "created_at.desc");
-  query.searchParams.set("limit", "1");
-  const existing = await fetchTimed(query.toString(), { headers: serviceHeaders() }).catch(() => null);
+  let body: unknown = null;
+  try {
+    body = await req.json();
+  } catch {
+    body = null;
+  }
+  const rawNote = (body as { note?: unknown } | null)?.note;
+  const note = normaliseInterestNote(rawNote);
+  if (!note.ok) {
+    return json({ recorded: false, error: note.reason }, 422);
+  }
+
+  const insert = await fetchTimed(`${SUPABASE_URL}/rest/v1/virtual_card_interest`, {
+    method: "POST",
+    headers: { ...serviceHeaders(), Prefer: "return=representation,resolution=ignore-duplicates" },
+    body: JSON.stringify({ user_id: userId, note: note.note, status: "waiting" }),
+  }).catch(() => null);
+
+  if (!insert?.ok) {
+    // Never claim the request was saved when the write failed.
+    return json({ recorded: false, error: "INTEREST_STORE_UNAVAILABLE" }, 503);
+  }
+  const rows = (await insert.json().catch(() => [])) as Array<Record<string, unknown>>;
+  if (rows.length === 0) {
+    return json({ recorded: true, already_registered: true });
+  }
+  return json({ recorded: true, interest: toPublicInterest(rows[0]) }, 201);
+}
+
+// ---------------------------------------------------------------------------
+// User endpoints
+// ---------------------------------------------------------------------------
+async function handleUser(req: Request, userId: string, authorization: string): Promise<Response> {
+  const flags = await readFlags();
+  if (flags.virtual_card !== true) {
+    const reason = "VIRTUAL_CARD_DISABLED";
+    return json(
+      { error: reason, available: false, reason, message: describeReason(reason) },
+      503,
+    );
+  }
+
+  // Read through the fixed-projection RPC with the *user's* JWT, so
+  // `auth.uid()` is the caller and the projection cannot widen.
+  const existing = await fetchTimed(`${SUPABASE_URL}/rest/v1/rpc/virtual_cards_for_me`, {
+    method: "POST",
+    headers: { apikey: ANON, Authorization: authorization, "Content-Type": "application/json" },
+    body: "{}",
+  }).catch(() => null);
   if (!existing?.ok) return json({ error: "CARD_UNAVAILABLE" }, 503);
   const rows = (await existing.json()) as Array<Record<string, unknown>>;
   if (rows.length > 0) return json({ available: true, card: toPublicCard(rows[0]) });
 
-  const decision = decideIssuance({ flags, kycStatus: "unknown" });
+  const kyc = await readKyc(userId);
+  const decision = decideIssuance({ flags, kycStatus: kyc.status, kycSource: kyc.source });
   if (!decision.allowed) {
-    return json({ available: false, card: null, reason: decision.reason }, 200);
+    return json(
+      {
+        available: false,
+        card: null,
+        reason: decision.reason,
+        message: describeReason(decision.reason),
+        kyc_source: kyc.source,
+      },
+      200,
+    );
   }
 
   if (!ISSUER_API_URL || !ISSUER_API_KEY) {
@@ -213,5 +326,11 @@ Deno.serve(async (req: Request) => {
 
   const path = new URL(req.url).pathname.replace(/\/+$/, "");
   if (path.endsWith("/webhook")) return handleWebhook(req);
-  return handleUser(req);
+
+  const authorization = req.headers.get("Authorization") ?? "";
+  const userId = await verifyUser(authorization);
+  if (!userId) return json({ error: "AUTH_REQUIRED" }, 401);
+
+  if (path.endsWith("/interest")) return handleInterest(req, userId);
+  return handleUser(req, userId, authorization);
 });

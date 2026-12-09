@@ -26,7 +26,7 @@ Safety rules encoded here:
 Usage
 -----
     python3 hosting/mark_play_release.py \
-        --version 2.13.0 --version-code 93 --track internal --status draft
+        --version 2.14.0 --version-code 94 --track internal --status draft
 """
 
 from __future__ import annotations
@@ -112,7 +112,7 @@ def mark(manifest_path: pathlib.Path, release: dict) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--version", required=True, help="versionName, e.g. 2.13.0")
+    parser.add_argument("--version", required=True, help="versionName, e.g. 2.14.0")
     parser.add_argument("--version-code", required=True, type=int)
     parser.add_argument("--track", required=True, choices=TRACKS)
     parser.add_argument("--status", required=True, choices=STATUSES)

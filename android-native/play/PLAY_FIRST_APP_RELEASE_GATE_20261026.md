@@ -2,8 +2,8 @@
 
 > **HISTORICAL — SUPERSEDED.** This is the dated record of the *first* submission
 > gate (2026-10-26, 2.8.19 / versionCode 74). It is kept for audit trail only and
-> is **not** the current checklist. For the current release (2.13.0 /
-> versionCode 93) use [`console-kit/UPLOAD-CHECKLIST.md`](console-kit/UPLOAD-CHECKLIST.md).
+> is **not** the current checklist. For the current release (2.14.0 /
+> versionCode 94) use [`console-kit/UPLOAD-CHECKLIST.md`](console-kit/UPLOAD-CHECKLIST.md).
 
 **Evidence date:** 26 October 2026 (Bangladesh time).  
 **Repo:** `omarouma/GaGa`, release candidate `release/gaga-2.8.19-integration-audit`.  

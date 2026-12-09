@@ -32,6 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.gagachat.core.model.CoinActivity
 import app.gagachat.core.model.CoinActivityType
 import app.gagachat.core.model.ProfileLink
+import app.gagachat.core.model.VirtualCard
+import app.gagachat.core.model.VirtualCardAvailability
 import app.gagachat.core.model.Wallet
 import app.gagachat.core.ui.component.GagaQrCode
 import app.gagachat.core.ui.component.GagaScaffold
@@ -72,6 +74,7 @@ fun WalletScreen(
     onBack: () -> Unit,
     onExternalWallets: () -> Unit = {},
     onActivity: () -> Unit = {},
+    onCards: () -> Unit = {},
     viewModel: WalletViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -79,9 +82,15 @@ fun WalletScreen(
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val hasMore by viewModel.hasMoreActivity.collectAsStateWithLifecycle()
     val loadingMore by viewModel.loadingMore.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val cardAvailability by viewModel.cardAvailability.collectAsStateWithLifecycle()
+    val cardStateLoaded by viewModel.cardStateLoaded.collectAsStateWithLifecycle()
 
-    var filter by remember { mutableStateOf("All") }
+    // Persisted as the chip label so the selection survives process death;
+    // `fromLabel` is the only place that maps it back to the enum.
+    var filterLabel by rememberSaveable { mutableStateOf(WalletActivityFilter.ALL.label) }
     var query by rememberSaveable { mutableStateOf("") }
+    val filter = WalletActivityFilter.fromLabel(filterLabel)
     var balanceHidden by rememberSaveable { mutableStateOf(false) }
     var currency by rememberSaveable { mutableStateOf(WalletCurrency.COINS) }
     var showReceive by remember { mutableStateOf(false) }
@@ -95,7 +104,7 @@ fun WalletScreen(
 
     LaunchedEffect(accountId) {
         query = ""
-        filter = "All"
+        filterLabel = WalletActivityFilter.ALL.label
         showReceive = false
         assetSheet = null
         receipt = null
@@ -122,22 +131,7 @@ fun WalletScreen(
         ) { ui ->
             val wallet = ui.wallet
             val insights = ui.insights
-            val visible = ui.activity
-                .filter { entry ->
-                    when (filter) {
-                        "Sent" -> entry.type in listOf(CoinActivityType.SENT, CoinActivityType.SPEND)
-                        "Received" -> entry.type in listOf(
-                            CoinActivityType.RECEIVED,
-                            CoinActivityType.TOPUP,
-                            CoinActivityType.REWARD,
-                            CoinActivityType.REFUND,
-                        )
-                        else -> true
-                    }
-                }
-                .filter { entry ->
-                    if (query.isBlank()) true else entry.searchable().contains(query.trim(), ignoreCase = true)
-                }
+            val visible = filterActivities(ui.activity, filter, query)
 
             PullToRefreshBox(
                 isRefreshing = refreshing,
@@ -167,7 +161,7 @@ fun WalletScreen(
                         QuickActions(
                             onSend = onSendCoins,
                             onReceive = { showReceive = true },
-                            onAdd = { viewModel.topUp(0) },
+                            onAdd = viewModel::requestTopUp,
                             onWallets = onExternalWallets,
                         )
                     }
@@ -178,8 +172,8 @@ fun WalletScreen(
                     val setupSteps = walletSetupSteps(
                         identityVerified = false,
                         hasFunds = wallet.coins > 0L || (wallet.usdBalance?.toBigDecimalOrNull()?.signum() ?: 0) > 0,
-                        hasCard = false,
-                        cardAvailable = WalletFeatureFlags.VIRTUAL_CARD,
+                        hasCard = cards.isNotEmpty(),
+                        cardAvailable = cardAvailability.enabled,
                     )
                     item {
                         MessengerProgressCard(
@@ -264,51 +258,17 @@ fun WalletScreen(
                         }
                     }
 
-                    if (!WalletFeatureFlags.VIRTUAL_CARD) {
-                        item {
-                            MessengerSectionCard(
-                                title = "Cards",
-                                subtitle = "No cards available",
-                            ) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(vertical = GagaDimens.space8),
-                                    horizontalArrangement = Arrangement.spacedBy(GagaDimens.space12),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        modifier = Modifier.size(44.dp),
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                Icons.Outlined.CreditCard,
-                                                null,
-                                                Modifier.size(22.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                    Column(
-                                        Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Text("$0.00", fontWeight = FontWeight.SemiBold)
-                                            SoonBadge()
-                                        }
-                                        Text(
-                                            "Not available yet. A virtual debit card needs an issuing partner, identity verification and programme approval before it can be offered. No card is issued and no money moves.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    // Cards, straight from the server. A held card is rendered as
+                    // display metadata, an open programme offers one request, and a
+                    // closed programme repeats the server's own reason. There is no
+                    // client-side card balance, so nothing here can go stale.
+                    item {
+                        CardsSection(
+                            cards = cards,
+                            availability = cardAvailability,
+                            loaded = cardStateLoaded,
+                            onOpenCards = onCards,
+                        )
                     }
 
                     item {
@@ -363,11 +323,11 @@ fun WalletScreen(
                                 shape = MaterialTheme.shapes.small,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("All", "Sent", "Received").forEach { label ->
+                                WalletActivityFilter.options.forEach { option ->
                                     FilterChip(
-                                        selected = filter == label,
-                                        onClick = { filter = label },
-                                        label = { Text(label) },
+                                        selected = filter == option,
+                                        onClick = { filterLabel = option.label },
+                                        label = { Text(option.label) },
                                     )
                                 }
                             }
@@ -397,8 +357,8 @@ fun WalletScreen(
                                     )
                                     Text(
                                         if (query.isNotBlank()) "Nothing matches this search"
-                                        else if (filter == "All") "No transactions yet"
-                                        else "No ${filter.lowercase()} transactions yet",
+                                        else if (filter == WalletActivityFilter.ALL) "No transactions yet"
+                                        else "No ${filter.label.lowercase()} transactions yet",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                     )
@@ -423,7 +383,7 @@ fun WalletScreen(
 
                         // Older history is fetched on demand. Only offered for the
                         // unfiltered view, where "more" is unambiguous.
-                        if (hasMore && filter == "All" && query.isBlank()) {
+                        if (hasMore && filter == WalletActivityFilter.ALL && query.isBlank()) {
                             item(key = "load-more") {
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     if (loadingMore) {
@@ -475,8 +435,8 @@ fun WalletScreen(
                     steps = walletSetupSteps(
                         identityVerified = false,
                         hasFunds = wallet.coins > 0L || (wallet.usdBalance?.toBigDecimalOrNull()?.signum() ?: 0) > 0,
-                        hasCard = false,
-                        cardAvailable = WalletFeatureFlags.VIRTUAL_CARD,
+                        hasCard = cards.isNotEmpty(),
+                        cardAvailable = cardAvailability.enabled,
                     ),
                     onDismiss = { showSetup = false },
                     onContinue = {
@@ -582,19 +542,144 @@ private fun SetupChecklistSheet(
     }
 }
 
-private fun CoinActivity.searchable(): String = buildString {
-    append(activityTitle(this@searchable))
-    append(' ')
-    append(amount)
-    append(' ')
-    append(id)
-    if (!note.isNullOrBlank()) { append(' '); append(note) }
-    if (!counterpartyName.isNullOrBlank()) { append(' '); append(counterpartyName) }
-    if (!counterpartyId.isNullOrBlank()) { append(' '); append(counterpartyId) }
-}
-
 private fun usdAmount(value: String?): String =
     value?.toBigDecimalOrNull()?.let { "$" + it.toPlainString() } ?: "Unavailable"
+
+/**
+ * The wallet home's Cards section.
+ *
+ * Every value here is server state. [cards] is the display projection of the
+ * cards the user actually holds, [availability] is the server's verdict on new
+ * issuance (carrying its own reason code and user-facing sentence), and
+ * [loaded] records whether we have heard from the server at all. When we have
+ * not, the section says it could not check instead of presenting the
+ * fail-closed default as an answer.
+ */
+@Composable
+private fun CardsSection(
+    cards: List<VirtualCard>,
+    availability: VirtualCardAvailability,
+    loaded: Boolean,
+    onOpenCards: () -> Unit,
+) {
+    val subtitle = when {
+        cards.isNotEmpty() -> if (cards.size == 1) "1 card" else "${cards.size} cards"
+        !loaded -> "Couldn't check"
+        availability.enabled -> "Available"
+        else -> "Not available yet"
+    }
+    MessengerSectionCard(title = "Cards", subtitle = subtitle) {
+        when {
+            cards.isNotEmpty() -> {
+                cards.forEach { card ->
+                    CardSummaryRow(card = card, onClick = onOpenCards)
+                }
+                TextButton(onClick = onOpenCards) { Text("Manage cards") }
+            }
+
+            !loaded -> {
+                Text(
+                    "We couldn't reach GaGa to check your card status. Pull down to refresh.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            availability.enabled -> {
+                CardSectionLead(
+                    title = "Get a virtual card",
+                    body = "Issued by our card partner after identity verification. " +
+                        "GaGa stores only the last four digits.",
+                )
+                TextButton(onClick = onOpenCards) { Text("Get a card") }
+            }
+
+            else -> {
+                CardSectionLead(
+                    title = "No cards yet",
+                    body = availability.message
+                        ?: "Virtual cards are not available yet. No card is issued and no money moves.",
+                )
+                TextButton(onClick = onOpenCards) { Text("See card status") }
+            }
+        }
+    }
+}
+
+/** One held card, reduced to what the wallet home needs: brand, last4, status. */
+@Composable
+private fun CardSummaryRow(card: VirtualCard, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = GagaDimens.space8),
+        horizontalArrangement = Arrangement.spacedBy(GagaDimens.space12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.size(44.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Outlined.CreditCard,
+                    null,
+                    Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(card.brandLabel, fontWeight = FontWeight.SemiBold)
+            Text(
+                card.maskedNumber,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            card.status.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Icon + two-line explanation used by both non-card states. */
+@Composable
+private fun CardSectionLead(title: String, body: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = GagaDimens.space8),
+        horizontalArrangement = Arrangement.spacedBy(GagaDimens.space12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.size(44.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Outlined.CreditCard,
+                    null,
+                    Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(
+                body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
 
 @Composable
 private fun SectionTitle(
@@ -665,22 +750,6 @@ private fun QuickActions(
                 onClick = onWallets,
             )
         }
-    }
-}
-
-/** Small, honest "Soon" chip. Used only where the feature genuinely is not live. */
-@Composable
-private fun SoonBadge() {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-    ) {
-        Text(
-            "Soon",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        )
     }
 }
 
@@ -1006,23 +1075,6 @@ internal fun AssetRow(
                 Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-    }
-}
-
-private fun activityTitle(entry: CoinActivity): String {
-    // The ledger only carries a counterparty id; when the profile lookup
-    // resolved a human label we show it, otherwise we keep the neutral label
-    // rather than inventing a name.
-    val who = entry.counterpartyName?.takeIf { it.isNotBlank() }
-    return when (entry.type) {
-        CoinActivityType.SENT -> who?.let { "Sent to $it" } ?: "Sent coins"
-        CoinActivityType.RECEIVED -> who?.let { "Received from $it" } ?: "Received coins"
-        CoinActivityType.SPEND -> "Coin purchase"
-        CoinActivityType.TOPUP -> "Coin top-up"
-        CoinActivityType.REWARD -> "Reward"
-        CoinActivityType.REFUND -> "Refund"
-        CoinActivityType.CONVERT -> "Conversion"
-        CoinActivityType.ADJUST -> "Adjustment"
     }
 }
 

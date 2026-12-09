@@ -5,7 +5,7 @@
 # `capture_store_screenshots.sh` is interactive: a human presses Enter on each
 # screen. That is fine on a desk, but it means the listing assets can only be
 # produced when someone remembers to do it, which is exactly how a store
-# listing ends up shipping 2.11.0 screenshots for a 2.13.0 build.
+# listing ends up shipping 2.11.0 screenshots for a 2.14.0 build.
 #
 # This script is the non-interactive sibling. It launches the release build,
 # signs in with a test account supplied through the environment, walks the

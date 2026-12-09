@@ -42,6 +42,7 @@ READ_ONLY_SUITES = {
     "chat_media_privacy.sql",
     "gaga_contact_remarks_private.sql",
     "gaga_messaging_rls_auth_cache.sql",
+    "wallet_virtual_card_contract.sql",
 }
 
 # Statements that change data or schema. A read-only suite may not contain any
