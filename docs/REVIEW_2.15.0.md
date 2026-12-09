@@ -137,6 +137,54 @@ exact failure `test_download_page.py` was written to catch.
 Both live in `core:model`, which has no Android dependencies, so they run as
 plain JVM tests.
 
+`CallConnectionTimeoutTest` gained `bluetoothPromptSurfacesAndClearsWhenAnswered`,
+which pins the new "Ask each call" path: the manager raises the prompt, the
+ViewModel mirrors it into `CallUiState.bluetoothPrompt`, and answering it clears
+the prompt and forwards the choice to the manager exactly once.
+
+### Continuous integration
+
+The sandbox that produced this branch has no JDK and no Android SDK, so the
+Kotlin compile and the unit tests can only be proven on GitHub Actions. The
+`GaGa Android repair validation` workflow is that proof, and it is green on the
+final commit of this branch: every step passed, including
+`Compile release and test messaging and call contracts`, `Sign only with the
+matching release key`, `Checksums`, and
+`Production release gate (never upload an unsigned build as Play-ready)`.
+
+Getting there took five rounds of real defects, all of which were invisible to
+the Python gates because they are type and behaviour errors rather than policy
+errors. They are listed here because each one is a trap the next change to these
+files can fall into:
+
+1. `NotificationPreferences` passed a `String` where a
+   `Preferences.Key<String>` was expected, and called `encodeToString` without
+   the `kotlinx.serialization` extension import. Fixed by returning
+   `stringPreferencesKey(...)` from both `storeKey()` helpers and importing
+   `encodeToString`/`decodeFromString`.
+2. `QuietHours.sanitized()` coerced an empty day set to all seven days, which
+   made `isInactive()`'s `days.isEmpty()` branch unreachable and contradicted
+   the UI text "No days selected — quiet hours never apply". Fixed by
+   preserving a deliberately empty set and only resetting when the set was
+   non-empty but entirely out of range.
+3. `ChatNotificationSettingsScreen` declared `MUTE_OPTIONS` as
+   `List<Pair<String, Long?>>` while `ChoiceDialog` expects the value first,
+   which produced ambiguous `component1()`/`component2()` errors. Fixed by
+   flipping the pairs to `List<Pair<Long?, String>>`.
+4. `NotificationChannels.messageChannelFor` relied on a smart cast of
+   `settings.soundUri`, which the compiler rejects because it is a public
+   property declared in another module. Fixed by reading it into a local.
+5. `CallConnectionTimeoutTest` collected the new `bluetoothPrompt` `StateFlow`
+   from a relaxed mock. `SharedFlow.collect` is declared as returning `Nothing`,
+   so MockK's relaxed answer throws `KotlinNothingValueException` rather than
+   completing quietly. Fixed by stubbing the flow, which is what the test
+   already did for every other manager flow.
+
+The `GaGa native redesign visual checks` job failed once on this branch with
+`Error reading Zip content from a SeekableByteChannel` while `sdkmanager` was
+installing the emulator package. That is a corrupt download on the runner, not a
+defect in this tree; the same job is green on the 2.14.0 branch.
+
 ## 4. Settings registry state
 
 The registry holds **112 keys: 19 `LIVE`, 93 `PLANNED`.** The 19 live keys are:
