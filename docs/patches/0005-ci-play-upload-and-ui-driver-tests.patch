@@ -1,0 +1,15 @@
+diff --git a/.github/workflows/android-repair.yml b/.github/workflows/android-repair.yml
+index 0a618c0..bea5ef1 100644
+--- a/.github/workflows/android-repair.yml
++++ b/.github/workflows/android-repair.yml
+@@ -78,6 +78,10 @@ jobs:
+         run: python3 -m unittest discover -s android-native/ci -p 'test_play_update_policy.py' -v
+       - name: Verify the active signing identity and certificate pins
+         run: python3 -m unittest discover -s android-native/ci -p 'test_signing_identity.py' -v
++      - name: Verify the Google Play upload helper
++        run: python3 -m unittest discover -s android-native/ci -p 'test_play_upload.py' -v
++      - name: Verify the emulator UI driver used for store screenshots
++        run: python3 -m unittest discover -s android-native/ci -p 'test_ui_driver.py' -v
+       - name: Validate Firebase public configuration
+         run: |
+           python3 - <<'PYFIREBASE'

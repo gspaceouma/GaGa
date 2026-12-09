@@ -91,18 +91,18 @@ object SettingsEffects {
         ),
         SettingsEffect(
             key = "calls.callWaiting",
-            status = SettingsStatus.PLANNED,
-            consumer = "No production consumer yet",
+            status = SettingsStatus.LIVE,
+            consumer = "CallViewModel.prepareIncomingCall -> busy-rejects a second call when off",
         ),
         SettingsEffect(
             key = "calls.lowDataMode",
-            status = SettingsStatus.PLANNED,
-            consumer = "No production consumer yet",
+            status = SettingsStatus.LIVE,
+            consumer = "CallViewModel.observeCallPreferences -> LiveKitCallManager.lowDataMode",
         ),
         SettingsEffect(
             key = "calls.mirrorSelfView",
-            status = SettingsStatus.PLANNED,
-            consumer = "No production consumer yet",
+            status = SettingsStatus.LIVE,
+            consumer = "CallViewModel.observeCallPreferences -> ActiveCallScreen self-view mirror",
         ),
         SettingsEffect(
             key = "calls.missedFollowUp",
@@ -116,13 +116,13 @@ object SettingsEffects {
         ),
         SettingsEffect(
             key = "calls.qualityWarnings",
-            status = SettingsStatus.PLANNED,
-            consumer = "No production consumer yet",
+            status = SettingsStatus.LIVE,
+            consumer = "CallViewModel.observeCallPreferences -> ActiveCallScreen quality pill",
         ),
         SettingsEffect(
             key = "calls.speakerDefault",
-            status = SettingsStatus.PLANNED,
-            consumer = "No production consumer yet",
+            status = SettingsStatus.LIVE,
+            consumer = "CallViewModel.observeCallPreferences -> LiveKitCallManager.defaultSpeakerOn",
         ),
         SettingsEffect(
             key = "calls.unknownCallers",
@@ -276,8 +276,8 @@ object SettingsEffects {
         ),
         SettingsEffect(
             key = "people.confirmRemoveFriend",
-            status = SettingsStatus.PLANNED,
-            consumer = "No production consumer yet",
+            status = SettingsStatus.LIVE,
+            consumer = "PeopleScreen.confirmRemoveFriend -> immediate remove when off",
         ),
         SettingsEffect(
             key = "people.contactSync",

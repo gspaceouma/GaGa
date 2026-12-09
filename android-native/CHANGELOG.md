@@ -4,6 +4,66 @@ All notable changes to the GaGa Chat native Android app are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.13.0] — versionCode 93
+
+**Settings that were stored but did nothing now do something. No database
+migration, no schema change, and the signing identity is unchanged, so every
+2.12.0 install upgrades in place.**
+
+### Fixed
+- **"Call waiting" is now enforced.** `calls.callWaiting` was persisted, surfaced
+  in call state and never read by the call engine, so turning it off changed
+  nothing: a second caller kept ringing and ended as a missed call. When the
+  preference is off, a second invite arriving during a connected, connecting or
+  outgoing call is now answered with an explicit `BUSY` signal on the per-call
+  topic, so the caller is told the line is busy instead of being left to ring
+  out. The in-progress call is never disturbed, and a failed peer lookup falls
+  back to the previous behaviour (a normal missed call).
+- **"Confirm before removing a friend" is now enforced.** `people.confirmRemoveFriend`
+  was a cosmetic switch. It now has two real consumers: the People screen's
+  row overflow menu removes the friend immediately when the setting is off, and
+  the chat info screen's "Remove Friend" row skips its confirmation dialog for
+  the same reason. The default stays `true`, so a destructive action is still
+  guarded for anyone who never opened Settings.
+- **Settings Truth registry corrected.** Five `calls.*` keys
+  (`calls.callWaiting`, `calls.lowDataMode`, `calls.mirrorSelfView`,
+  `calls.qualityWarnings`, `calls.speakerDefault`) were marked `PLANNED` even
+  though `CallViewModel.observeCallPreferences` and `LiveKitCallManager` already
+  consumed them in production. They are now `LIVE` with the real consumer named,
+  so the guard stops under-reporting the app's live surface.
+
+### Added
+- **Play publishing workflow.** `publish-to-play.yml` builds the release AAB
+  with the verified production upload key, verifies the certificate against
+  `ci/signing-identities.json`, and uploads to a chosen Play track through the
+  Android Publisher API. It is delivered as `docs/patches/0003-*` because the
+  automation token cannot write `.github/workflows/**`.
+- **`ci/play_upload.py`** — the network half of that pipeline. It encodes Play's
+  release rules (a `userFraction` is only legal on `production`, and a partial
+  production rollout must be `inProgress`), refuses to commit an edit whose
+  stored `versionCode` differs from the build's, and translates 400/401/403/404
+  into the exact console screen an operator has to fix. Covered by 18 unit
+  tests in `ci/test_play_upload.py`.
+- **`hosting/mark_play_release.py`** — the only writer of
+  `channels.play` in `hosting/public/app-updates/android.json`. It refuses to
+  move the Play channel backwards and always writes the canonical
+  `play.google.com` listing URL, so the in-app updater finally learns which
+  build Play is serving instead of reading a permanent `versionCode: 0`.
+  Covered by 10 tests in `hosting/tests/test_mark_play_release.py`.
+- **Unattended store-screenshot capture.** `ci/ui_driver.py` drives the app over
+  adb by finding controls through the accessibility tree rather than by
+  hard-coded coordinates; `ci/capture_store_screenshots_ci.sh` uses it to sign
+  in and capture 1080×1920 framebuffer PNGs. The
+  `capture-play-screenshots.yml` workflow (patch `0004`) runs that on an
+  emulator against the signed release build, which is the only repeatable way
+  to keep listing art in step with the shipping build. Covered by 15 tests in
+  `ci/test_ui_driver.py`.
+- **Play submission package refresh** for 2.13.0 / versionCode 93 in
+  `play/console-kit/` and `play/store-listing.md`.
+
+### Changed
+- Version bumped to **2.13.0 (versionCode 93)**.
+
 ## [2.12.0] — versionCode 92
 
 **Premium UI/UX overhaul. No database migration, no schema change, and the

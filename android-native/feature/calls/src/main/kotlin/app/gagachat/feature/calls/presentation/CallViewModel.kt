@@ -616,6 +616,14 @@ class CallViewModel @Inject constructor(
             _state.value.phase == CallPhase.CONNECTING ||
             _state.value.phase == CallPhase.OUTGOING_RINGING
         ) {
+            // Settings -> Calls -> Call waiting. When it is off, a second call
+            // arriving during an active one is answered with an explicit BUSY
+            // signal so the caller hears "busy" instead of ringing out to a
+            // missed call. When it is on, the invite is left untouched and the
+            // platform notification surfaces it.
+            if (!_state.value.callWaitingEnabled && !callId.isNullOrBlank()) {
+                declineAsBusy(conversationId, callId, currentUserId)
+            }
             return
         }
         if (callId.isNullOrBlank()) return
@@ -651,6 +659,44 @@ class CallViewModel @Inject constructor(
                         ?: conversation?.displayTitle(currentUserId) ?: "GaGa User",
                     peerAvatar = peer?.avatar,
                 )
+            }
+        }
+    }
+
+    /**
+     * Answers a second incoming call with [CallSignalKind.BUSY] without
+     * disturbing the call that is already in progress.
+     *
+     * The callee has not joined the per-call topic yet (it only does that when
+     * it accepts), so the signal is published on the per-call topic after a
+     * short-lived join, and the subscription is dropped again immediately. A
+     * failed lookup is silent: the caller still sees a normal missed call, which
+     * is the same outcome as before this preference existed.
+     */
+    private fun declineAsBusy(conversationId: String, callId: String, currentUserId: String) {
+        viewModelScope.launch {
+            callSignalingCoordinator.joinCall(callId)
+            try {
+                val peer = withTimeoutOrNull(5_000L) {
+                    conversationRepository.observeConversation(conversationId)
+                        .filterNotNull()
+                        .first()
+                }?.otherMember(currentUserId)
+                if (peer != null) {
+                    callSignalingCoordinator.send(
+                        CallSignal(
+                            callId = callId,
+                            conversationId = conversationId,
+                            fromUserId = currentUserId,
+                            toUserId = peer.userId,
+                            kind = CallSignalKind.BUSY,
+                            payload = null,
+                            createdAt = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            } finally {
+                callSignalingCoordinator.leaveCall(callId)
             }
         }
     }

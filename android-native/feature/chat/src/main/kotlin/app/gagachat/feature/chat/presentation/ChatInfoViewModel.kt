@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.gagachat.core.common.result.AppResult
+import app.gagachat.core.data.preferences.SettingsCenterPreferences
+import app.gagachat.core.data.preferences.SettingsToggleStore
 import app.gagachat.core.data.repository.AuthRepository
 import app.gagachat.core.data.repository.BlockRepository
 import app.gagachat.core.data.repository.ConversationRepository
@@ -98,6 +100,7 @@ class ChatInfoViewModel @Inject constructor(
     private val blockRepository: BlockRepository,
     private val friendsRepository: FriendsRepository,
     private val privacyApi: app.gagachat.core.network.rest.SupabaseRestApi,
+    private val settings: SettingsToggleStore,
 ) : ViewModel() {
 
     private val conversationId: String = savedStateHandle.get<String>("conversationId").orEmpty()
@@ -115,6 +118,18 @@ class ChatInfoViewModel @Inject constructor(
     fun consumeNotice() {
         _notice.value = null
     }
+
+    /**
+     * Settings -> People -> "Confirm before removing a friend" (default on).
+     *
+     * Real consumer: when this is off, "Remove Friend" on this screen acts
+     * immediately instead of opening the confirmation dialog. Defaults to
+     * `true` so the destructive action stays guarded for anyone who has never
+     * opened Settings.
+     */
+    val confirmRemoveFriend: StateFlow<Boolean> = settings.toggles
+        .map { it[SettingsCenterPreferences.KEY_CONFIRM_REMOVE_FRIEND] ?: true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     private val _settingsBusy = MutableStateFlow(false)
     val settingsBusy: StateFlow<Boolean> = _settingsBusy.asStateFlow()

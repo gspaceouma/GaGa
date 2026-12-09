@@ -48,6 +48,7 @@ class PeopleViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val networkMonitor: NetworkMonitor,
     private val favorites: FavoritePeoplePreferences,
+    private val settings: SettingsToggleStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ScreenState<PeopleData>>(ScreenState.Initial)
@@ -67,6 +68,18 @@ class PeopleViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
     val sentCount = friendsRepository.outgoingRequests.map { it.size }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /**
+     * Settings -> People -> "Confirm before removing a friend" (default on).
+     *
+     * A real consumer, not a cosmetic switch: when this is off the People screen
+     * removes the friend immediately from the row's overflow menu instead of
+     * showing the confirmation dialog. The default of `true` keeps the
+     * destructive action guarded for anyone who has never opened Settings.
+     */
+    val confirmRemoveFriend: StateFlow<Boolean> = settings.toggles
+        .map { it[SettingsCenterPreferences.KEY_CONFIRM_REMOVE_FRIEND] ?: true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun consumeNotice() { notice.value = null }
 
     fun favorite(userId: String, enabled: Boolean) = viewModelScope.launch {

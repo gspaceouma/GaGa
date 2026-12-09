@@ -1,4 +1,4 @@
-# Content rating questionnaire — GaGa Chat 2.12.0
+# Content rating questionnaire — GaGa Chat 2.13.0
 
 Answer at **Play Console → App content → Content rating**. Choose the
 **Social networking / communication** category, then answer the IARC

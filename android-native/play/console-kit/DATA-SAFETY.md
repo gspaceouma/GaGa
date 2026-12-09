@@ -1,4 +1,4 @@
-# Data safety declaration — GaGa Chat 2.12.0 (versionCode 92)
+# Data safety declaration — GaGa Chat 2.13.0 (versionCode 93)
 
 Fill this in at **Play Console → App content → Data safety**. Every answer below
 matches what the shipped build actually does; do not add categories the app does

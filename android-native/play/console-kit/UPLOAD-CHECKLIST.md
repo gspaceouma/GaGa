@@ -1,4 +1,4 @@
-# GaGa 2.12.0 — Google Play Console upload checklist
+# GaGa 2.13.0 — Google Play Console upload checklist
 
 Everything in this folder is what you upload or paste into Play Console.
 Work top to bottom; step 1 is the one that can block everything else.
@@ -9,7 +9,7 @@ Work top to bottom; step 1 is the one that can block everything else.
 
 | File | Where it goes in Play Console |
 |---|---|
-| `GaGa-2.12.0-release.aab` | Production → Create new release → Upload |
+| `GaGa-2.13.0-release.aab` | Production → Create new release → Upload |
 | `upload_certificate.pem` | Setup → App signing → Upload key certificate (only if you request an upload-key reset) |
 | `icon-512.png` | Store listing → App icon (512×512, 24-bit RGB) |
 | `feature-graphic-1024x500.png` | Store listing → Feature graphic (1024×500, 24-bit RGB) |
@@ -19,8 +19,35 @@ Work top to bottom; step 1 is the one that can block everything else.
 | `CONTENT-RATING.md` | App content → Content rating questionnaire |
 | `KEYSTORE-BACKUP.md` | Not uploaded — read it and back the keystore up today |
 
-Release facts: package `gagachat.app`, versionName `2.12.0`, versionCode `92`,
+Release facts: package `gagachat.app`, versionName `2.13.0`, versionCode `93`,
 minSdk 26 (Android 8.0), targetSdk 36, ABIs arm64-v8a + armeabi-v7a.
+
+---
+
+## 0a. Two ways to get the AAB onto a track
+
+**Automated (preferred).** Apply `docs/patches/0003-publish-to-play.patch`, add
+the four repository secrets listed in `docs/patches/README.md`, then run
+**Actions → Publish GaGa to Google Play** with `dry_run: false`. The workflow
+builds the signed AAB, verifies its certificate against the pinned upload
+identity, gates it with `ci/verify_play_upload.py`, uploads it through
+`ci/play_upload.py`, and finally records the accepted release in
+`hosting/public/app-updates/android.json` with `hosting/mark_play_release.py`.
+That last step is what makes `channels.play.versionCode` real, so the in-app
+updater starts pointing Play-installed users at the listing.
+
+**Manual.** Build with `ci/sign-release.sh`, gate with
+`ci/verify_play_upload.py`, then upload the `.aab` in the console and set
+`channels.play` by hand:
+
+```bash
+python3 hosting/mark_play_release.py \
+    --version 2.13.0 --version-code 93 --track production --status completed
+```
+
+`mark_play_release.py` refuses to move the Play channel backwards, refuses a
+malformed version, and always writes the canonical
+`https://play.google.com/store/apps/details?id=gagachat.app` URL.
 
 ---
 
@@ -115,9 +142,10 @@ From `store-listing.md`:
 - **Full description** (4000 char max) — copy the block marked "Full description".
 - **App icon**: `icon-512.png` (512×512, 24-bit RGB, no alpha)
 - **Feature graphic**: `feature-graphic-1024x500.png` (1024×500, 24-bit RGB, no alpha)
-- **Phone screenshots**: 2–8 images, 320–3840 px, 16:9 to 9:16. See
-  `screenshots/README.md` — these must be captured from the real release build
-  and framed with `../frame_screenshots.py`.
+- **Phone screenshots**: 2–8 images, 320–3840 px, 16:9 to 9:16. Capture them
+  with **Actions → Capture Play store screenshots** (patch `0004`), which boots
+  an emulator, installs the signed release APK and writes real framebuffer
+  PNGs. Never upload mock-ups; Play rejects them.
 - **Category**: Communication
 - **Contact email**: your verified Play contact email
 - **Website**: https://gagachat.app
@@ -156,8 +184,8 @@ python3 make_feature_graphic.py
 ## 6. Upload the release
 
 1. **Production → Create new release**.
-2. Upload `GaGa-2.12.0-release.aab`.
-3. Release name: `2.12.0 (92)`.
+2. Upload `GaGa-2.13.0-release.aab`.
+3. Release name: `2.13.0 (93)`.
 4. Release notes: paste the "What's new" block from `store-listing.md`
    (Play allows 500 characters per language).
 5. **Save → Review release → Start rollout to Production**.
@@ -171,10 +199,10 @@ Before uploading, gate the artifact:
 
 ```bash
 cd android-native
-python3 ci/verify_play_upload.py --version 2.12.0 \
-    --aab deliverables/GaGa-2.12.0-release.aab \
-    --apk deliverables/GaGa-2.12.0-release.apk \
-    --min-version-code 91
+python3 ci/verify_play_upload.py --version 2.13.0 \
+    --aab deliverables/GaGa-2.13.0-release.aab \
+    --apk deliverables/GaGa-2.13.0-release.apk \
+    --min-version-code 92
 ```
 
 ---
@@ -193,14 +221,15 @@ python3 ci/verify_play_upload.py --version 2.12.0 \
   ```
 
   and upload the APK to Supabase Storage at
-  `gaga-app-releases/2.12.0/GaGa-2.12.0-release.apk` so the redirect resolves.
+  `gaga-app-releases/2.13.0/GaGa-2.13.0-release.apk` so the redirect resolves.
 - **Publish the Play channel in the update registry.** Until this is done, the
   in-app updater will not prompt Play-installed users, because
   `hosting/public/app-updates/android.json` still has
-  `channels.play.versionCode = 0`. Once the rollout is live, set it:
+  `channels.play.versionCode = 0`. Once the rollout is live:
 
-  ```json
-  "play": { "versionCode": 92, "url": "https://play.google.com/store/apps/details?id=gagachat.app" }
+  ```bash
+  python3 hosting/mark_play_release.py \
+      --version 2.13.0 --version-code 93 --track production --status completed
   ```
 
   Then deploy hosting. The client reads the per-channel code
@@ -210,14 +239,13 @@ python3 ci/verify_play_upload.py --version 2.12.0 \
   re-signs with the managed deployment key, so a sideloaded website APK would be
   rejected with "App not installed".
 
-
 ---
 
 ## 8. Pre-flight numbers to sanity-check in the console
 
 ```
-versionCode            92
-versionName            2.12.0
+versionCode            93
+versionName            2.13.0
 minSdk                 26
 targetSdk              36
 APK SHA-256            <recompute after the signed build>
@@ -229,5 +257,5 @@ specific signed file, so any value written here would be stale the moment the
 build is re-run. Record them from the build log with:
 
 ```bash
-sha256sum deliverables/GaGa-2.12.0-release.aab deliverables/GaGa-2.12.0-release.apk
+sha256sum deliverables/GaGa-2.13.0-release.aab deliverables/GaGa-2.13.0-release.apk
 ```

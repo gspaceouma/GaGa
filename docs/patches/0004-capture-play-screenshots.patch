@@ -1,0 +1,169 @@
+diff --git a/.github/workflows/capture-play-screenshots.yml b/.github/workflows/capture-play-screenshots.yml
+new file mode 100644
+index 0000000..00a1696
+--- /dev/null
++++ b/.github/workflows/capture-play-screenshots.yml
+@@ -0,0 +1,163 @@
++name: Capture Play store screenshots
++
++# Produces the phone screenshots Google Play requires, from the real release
++# build running on an emulator. Manual dispatch only: it installs a signed
++# release APK, signs in to a test account and writes PNGs to an artifact that a
++# human reviews before anything is uploaded to the listing.
++#
++# Required repository secrets
++#   GAGA_RELEASE_KEYSTORE_BASE64   base64 of the release keystore
++#   GAGA_RELEASE_STORE_PASSWORD    keystore password
++#   GAGA_RELEASE_KEY_PASSWORD      key password
++#   GAGA_TEST_EMAIL                throwaway test account email
++#   GAGA_TEST_PASSWORD             its password
++#
++# The test account must be a dedicated, non-personal account whose profile,
++# chats and contacts are obviously sample data. Play rejects listings that show
++# a real person's name, number, photo or location.
++
++on:
++  workflow_dispatch:
++    inputs:
++      api_level:
++        description: 'Emulator API level'
++        type: string
++        default: '34'
++      capture_dark_mode:
++        description: 'Also capture the dark theme'
++        type: boolean
++        default: true
++
++permissions:
++  contents: read
++
++concurrency:
++  group: play-screenshots
++  cancel-in-progress: false
++
++jobs:
++  capture:
++    runs-on: ubuntu-latest
++    timeout-minutes: 60
++    steps:
++      - uses: actions/checkout@v4
++
++      - uses: actions/setup-java@v4
++        with:
++          distribution: temurin
++          java-version: '17'
++
++      - uses: android-actions/setup-android@v3
++        with:
++          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
++
++      - uses: gradle/actions/setup-gradle@v4
++        with:
++          gradle-version: '8.11.1'
++
++      - name: Configure verified public backend
++        run: |
++          python3 android-native/ci/verify_release_privacy.py
++          python3 android-native/ci/prepare.py
++
++      - name: Restore release keystore
++        env:
++          GAGA_RELEASE_KEYSTORE_BASE64: ${{ secrets.GAGA_RELEASE_KEYSTORE_BASE64 }}
++          GAGA_RELEASE_STORE_PASSWORD: ${{ secrets.GAGA_RELEASE_STORE_PASSWORD }}
++        shell: bash
++        run: |
++          set -euo pipefail
++          if [ -z "${GAGA_RELEASE_KEYSTORE_BASE64:-}" ]; then
++            echo "::error::Add the GAGA_RELEASE_KEYSTORE_BASE64 repository secret."
++            exit 1
++          fi
++          install -d -m 700 "$RUNNER_TEMP/gaga-signing"
++          printf '%s' "$GAGA_RELEASE_KEYSTORE_BASE64" | base64 --decode \
++            > "$RUNNER_TEMP/gaga-signing/release.jks"
++          chmod 600 "$RUNNER_TEMP/gaga-signing/release.jks"
++          {
++            echo "GAGA_RELEASE_STORE_FILE=$RUNNER_TEMP/gaga-signing/release.jks"
++            echo "GAGA_RELEASE_KEY_ALIAS=$(cat android-native/ci/release-signing-public.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["alias"])')"
++          } >> "$GITHUB_ENV"
++
++      - name: Build the release APK
++        env:
++          GAGA_RELEASE_STORE_PASSWORD: ${{ secrets.GAGA_RELEASE_STORE_PASSWORD }}
++          GAGA_RELEASE_KEY_PASSWORD: ${{ secrets.GAGA_RELEASE_KEY_PASSWORD }}
++        run: |
++          set -euo pipefail
++          gradle -p android-native --no-daemon --max-workers=2 \
++            '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8 -XX:+UseG1GC' \
++            :app:assembleRelease
++          mkdir -p artifacts
++          cp android-native/app/build/outputs/apk/release/app-release.apk \
++            artifacts/GaGa-release.apk
++
++      - name: Enable KVM
++        run: |
++          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
++            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
++          sudo udevadm control --reload-rules
++          sudo udevadm trigger --name-match=kvm
++
++      - name: Capture screenshots on the emulator
++        env:
++          GAGA_TEST_EMAIL: ${{ secrets.GAGA_TEST_EMAIL }}
++          GAGA_TEST_PASSWORD: ${{ secrets.GAGA_TEST_PASSWORD }}
++          OUT_DIR: artifacts/store-screenshots
++        uses: reactivecircus/android-emulator-runner@v2
++        with:
++          api-level: ${{ inputs.api_level }}
++          arch: x86_64
++          profile: pixel_5
++          emulator-options: >-
++            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
++            -camera-back none -partition-size 4096
++          disable-animations: true
++          script: |
++            adb install -r artifacts/GaGa-release.apk
++            adb shell settings put global window_animation_scale 0
++            adb shell settings put global transition_animation_scale 0
++            adb shell settings put global animator_duration_scale 0
++            bash android-native/ci/capture_store_screenshots_ci.sh
++
++      - name: Validate the captured images
++        if: always()
++        shell: bash
++        run: |
++          set -euo pipefail
++          python3 - <<'PY'
++          import pathlib
++          try:
++              from PIL import Image
++          except ImportError:
++              print("Pillow is not installed; skipping dimension validation")
++              raise SystemExit(0)
++          folder = pathlib.Path("artifacts/store-screenshots")
++          shots = sorted(folder.glob("*.png"))
++          if not shots:
++              print("::warning::No screenshots were captured")
++              raise SystemExit(0)
++          for shot in shots:
++              width, height = Image.open(shot).size
++              long_edge = max(width, height)
++              ratio = max(width, height) / min(width, height)
++              ok = 320 <= min(width, height) and long_edge <= 3840 and ratio <= 16 / 9 + 1e-6
++              print(f"{shot.name}: {width}x{height} {'OK' if ok else 'REJECTED'}")
++              if not ok:
++                  raise SystemExit(f"{shot.name} is not Play-compliant")
++          print(f"{len(shots)} screenshot(s) validated")
++          PY
++
++      - uses: actions/upload-artifact@v4
++        if: always()
++        with:
++          name: GaGa-play-screenshots
++          path: artifacts/store-screenshots/
++          if-no-files-found: warn
++          retention-days: 30
++
++      - name: Remove signing material from runner
++        if: always()
++        shell: bash
++        run: rm -rf "$RUNNER_TEMP/gaga-signing"

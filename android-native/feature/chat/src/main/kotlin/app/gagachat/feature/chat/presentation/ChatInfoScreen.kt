@@ -93,6 +93,7 @@ fun ChatInfoRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val confirmRemoveFriend by viewModel.confirmRemoveFriend.collectAsStateWithLifecycle()
     val settingsBusy by viewModel.settingsBusy.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val uriHandler = LocalUriHandler.current
@@ -357,7 +358,11 @@ fun ChatInfoRoute(
                 icon = Icons.Outlined.PersonRemove,
                 label = "Remove Friend",
                 description = "Remove this contact from your friends list.",
-                onClick = { pendingManagement = "remove" },
+                // Settings -> People -> "Confirm before removing a friend".
+                onClick = {
+                    if (confirmRemoveFriend) pendingManagement = "remove"
+                    else viewModel.removeFriend()
+                },
             )
             ManagementRow(
                 icon = Icons.Filled.Block,
