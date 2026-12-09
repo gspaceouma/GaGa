@@ -180,19 +180,26 @@ class FirebaseClientConfigTest(unittest.TestCase):
             self.assertNotIn("firebase_url", project)
 
 
-    def test_android_firebase_project_and_hosting_are_both_oumaga_chat_app(self):
-        """Hosting was migrated to oumaga-chat-app; the repo must agree."""
+    def test_android_firebase_project_matches_target_and_hosting_agrees(self):
+        """The Android client target and the Hosting site are tracked separately.
+
+        The Android app moved to `oumagaorg` (the OumaGa.org Analytics/FCM
+        project). Hosting stayed on `oumaga-chat-app`, where the `gagachat.app`
+        site and its DNS are attached. `firebase_hosting_project` exists so the
+        two can legitimately differ; what must never drift is the Hosting site
+        name across `.firebaserc`, the root config and `hosting/firebase.json`.
+        """
         public = _public()
         firebase = public["firebase"]
-        self.assertEqual(firebase["project_id"], "oumaga-chat-app")
-        self.assertEqual(str(firebase["gcm_defaultSenderId"]), "685284450078")
+        self.assertEqual(firebase["project_id"], "oumagaorg")
+        self.assertEqual(str(firebase["gcm_defaultSenderId"]), "1091499731107")
         self.assertEqual(
             firebase["google_app_id"],
-            "1:685284450078:android:5c09355b760faa9fa5730f",
+            "1:1091499731107:android:15783ac4008c977af9f716",
         )
 
         hosting_project = public.get("firebase_hosting_project")
-        self.assertEqual(hosting_project, "oumaga-chat-app")
+        self.assertTrue(hosting_project, "firebase_hosting_project must be set")
         root_config = json.loads((ROOT.parent / "firebase.json").read_text())
         hosting_config = json.loads((ROOT.parent / "hosting/firebase.json").read_text())
         firebaserc = json.loads((ROOT.parent / ".firebaserc").read_text())
@@ -237,11 +244,25 @@ class ProvisionedOAuthRegistrationTest(unittest.TestCase):
             )
 
     def test_provisioned_clients_cover_every_shipping_certificate(self):
-        """Enabling sign-in later must not strand a channel without a client."""
+        """Enabling sign-in later must not strand a channel without a client.
+
+        A project that has never registered an Android OAuth client (Identity
+        Platform not provisioned, `google_sign_in` disabled) has nothing to
+        cover, so the invariant is vacuous there and the test says so instead of
+        passing silently. The moment a single client exists -- or the capability
+        is switched on -- full coverage becomes mandatory again, which is what
+        catches a half-finished registration.
+        """
         registered = {
             e["certificate_hash"].lower()
             for e in self.firebase["provisioned_android_oauth_clients"]
         }
+        if not registered and not self.capabilities.get("google_sign_in"):
+            self.skipTest(
+                "project has no Android OAuth clients and google_sign_in is "
+                "disabled: nothing to cover (Google Sign-In cannot be enabled "
+                "until clients are registered in the Firebase console)"
+            )
         registry = json.loads((ROOT / "ci/signing-identities.json").read_text())
         for name, channel in registry["channels"].items():
             if channel.get("status") not in {"verified", "pending"}:
@@ -260,6 +281,14 @@ class ProvisionedOAuthRegistrationTest(unittest.TestCase):
 
     def test_provisioned_web_client_is_a_google_client_id(self):
         web = self.firebase.get("provisioned_oauth_client_id", "")
+        if not web:
+            # No Identity Platform web client: the project cannot serve Google
+            # Sign-In, which is why google_sign_in must be declared false.
+            self.assertFalse(
+                self.capabilities.get("google_sign_in"),
+                "google_sign_in is enabled but no provisioned web OAuth client exists",
+            )
+            self.skipTest("project has no provisioned web OAuth client")
         self.assertTrue(web.endswith(".apps.googleusercontent.com"), web)
         self.assertTrue(web.startswith(self.firebase["gcm_defaultSenderId"] + "-"), web)
 

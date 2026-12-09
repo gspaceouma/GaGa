@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "packageName": "gagachat.app",
-  "latestVersionCode": 91,
-  "latestVersionName": "2.11.0",
+  "latestVersionCode": 94,
+  "latestVersionName": "2.14.0",
   "minimumSupportedVersionCode": 0,
-  "publishedAt": "2026-12-08T19:26:13.982295+00:00",
-  "releaseNotes": "GaGa 2.11.0 makes the Settings sync controls real. The Multi-Device & Sync screen's \"Retry synchronization\" row is no longer a placeholder: it queues the same durable safety-net sync the 15-minute background job runs, under its own WorkManager unique name with REPLACE, so a tap always produces a fresh attempt instead of being swallowed by an in-flight periodic run. A network constraint is applied, so retrying while offline defers the job rather than failing it. This release also regenerates app/google-services.json from the verified public configuration rather than a console download, which keeps the disabled Google Sign-In provider from leaking provisioned OAuth client IDs into the build. Signed with the same production key as 2.9.1 through 2.10.0, so it upgrades in place.",
+  "publishedAt": "2026-12-09T18:36:51.982295+00:00",
+  "releaseNotes": "GaGa 2.14.0 makes the wallet server-driven and honest about money. The app now asks the server which wallet features are live instead of assuming: a fixed-shape wallet_client_flags() view, a pinned virtual_cards_for_me() projection, and a real virtual-card waitlist. Every money flag is still OFF in this build \u2014 no card is issued, no balance moves \u2014 and the Cards screen says \"Not available yet\" rather than showing a live action. This release also moves the Android Firebase client to the oumagaorg project (Analytics/FCM) while the website stays on oumaga-chat-app. One additive database migration, no column dropped, no signing change, so every 2.13.0 install upgrades in place.",
   "channels": {
     "apk": {
-      "versionCode": 91,
-      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.11.0-build91/GaGa-2.11.0-release.apk",
-      "sha256": "9b4bad4e36263efbd202a534a56d544468576b6bfd70bf836961837e7320758f",
+      "versionCode": 94,
+      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.14.0-build94/GaGa-2.14.0-release.apk",
+      "sha256": "70ad912b42fb8ec984e1b2de020a267fb8013a8965e2f879693082f39b868b7f",
       "signingCertSha256": "c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91",
-      "sizeBytes": 52539788
+      "sizeBytes": 70381023
     },
     "play": {
       "versionCode": 0,

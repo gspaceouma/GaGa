@@ -61,7 +61,27 @@ closes that gap without turning anything on.
       `ci/verify_release_privacy.py` (runs on every push/PR via `release-privacy.yml`)
 - [x] Rewrite `docs/VIRTUAL_CARD.md`; add `docs/WALLET_VIRTUAL_CARD_2.14.0.md`
 - [x] Bump to 2.14.0 (versionCode 94) across gradle, README, changelog, play kit
-- [ ] Push branch, open PR, green CI (CI compiles the Kotlin — this sandbox has no JDK)
+- [x] Push branch, open PR #25, green CI — `build` 14m48s (the real Kotlin compile),
+      `privacy` x2, `render`. PR is `MERGEABLE` / `CLEAN`.
+      CI caught one genuine error this sandbox could not: `SupabaseRestApi.kt` imported
+      `VirtualCardSnapshot` from `core.network.dto` when it is declared in `core.model`.
+      Fixed in `837fac4`; the next build compiled clean.
+
+## Phase 6 — 2.14.0 GA review, signed build, release surface (done — see docs/REVIEW_2.14.0_GA.md)
+- [x] Move Android Firebase client to `oumagaorg`; keep Hosting on `oumaga-chat-app`;
+      make the OAuth-coverage tests capability-aware; document Phase 1b of the migration plan
+- [x] Confirm the Admin SDK service account is not tracked (`git ls-files` clean; privacy scan green)
+- [x] Full review: zero TODO/FIXME in production Kotlin; only `MainActivity` exported;
+      backup/data-extraction exclude session + DB; cleartext off; deny-by-default backend rules;
+      release not debuggable; version 2.14.0/94 consistent everywhere
+- [x] All local gates: 215 CI tests (2 capability-aware skips), 42 hosting tests, privacy scan
+- [x] Signed release built from the owner keystore (never committed): AAB + APK, both pin `c8c02d08…`
+- [x] Verify artifacts: v2/v3 APK, v1 AAB (726 entries), versionCode 94, minSdk 26, targetSdk 36,
+      arm64-v8a + armeabi-v7a, no `debuggable`
+- [x] Publish release surface: `android.json` → 2.14.0/94, redirects + download page + SHA256SUMS,
+      `hosting/public/downloads/releases/2.14.0/`
+- [ ] Owner: R8-minified rebuild on a ≥6 GB host if a shrunk Play artifact is preferred
+      (this sandbox built with `-PgagaSkipMinify=true` after R8 was OOM-killed twice)
 
 ## Owner-only actions (cannot be done from any sandbox)
 - [ ] Grant the service account Release manager on the app in Play Console, or supply a Play Developer API key
