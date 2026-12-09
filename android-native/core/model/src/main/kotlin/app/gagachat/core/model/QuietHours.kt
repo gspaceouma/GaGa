@@ -56,12 +56,24 @@ data class QuietHours(
             else -> endMinuteOfDay - startMinuteOfDay
         }
 
-    /** Clamps out-of-range values that could arrive from an old or hand-edited store. */
-    fun sanitized(): QuietHours = copy(
-        startMinuteOfDay = startMinuteOfDay.coerceIn(0, MINUTES_PER_DAY - 1),
-        endMinuteOfDay = endMinuteOfDay.coerceIn(0, MINUTES_PER_DAY - 1),
-        days = days.filter { it in 1..7 }.toSet().ifEmpty { ALL_DAYS },
-    )
+    /**
+     * Clamps out-of-range values that could arrive from an old or hand-edited store.
+     *
+     * An **empty** day set is meaningful, not missing: the settings screen lets the
+     * user deselect every day, and its own copy says "No days selected — quiet
+     * hours never apply". Rewriting that to [ALL_DAYS] would silently turn the
+     * schedule back on for the whole week, which is the opposite of what the user
+     * asked for. Only a set that was non-empty but entirely out of range is
+     * treated as corruption and reset to every day.
+     */
+    fun sanitized(): QuietHours {
+        val validDays = days.filter { it in 1..7 }.toSet()
+        return copy(
+            startMinuteOfDay = startMinuteOfDay.coerceIn(0, MINUTES_PER_DAY - 1),
+            endMinuteOfDay = endMinuteOfDay.coerceIn(0, MINUTES_PER_DAY - 1),
+            days = if (validDays.isEmpty() && days.isNotEmpty()) ALL_DAYS else validDays,
+        )
+    }
 
     companion object {
         const val MINUTES_PER_DAY = 24 * 60
@@ -160,6 +172,9 @@ object QuietHoursPolicy {
     fun describe(quietHours: QuietHours): String {
         val schedule = quietHours.sanitized()
         if (!schedule.enabled) return "Off"
+        // An empty day set is a real state the settings screen can produce, and
+        // saying "22:00 – 07:00, 0 days" would be nonsense. Say what it means.
+        if (schedule.days.isEmpty()) return "Off — no days selected"
         val window = "${formatMinute(schedule.startMinuteOfDay)} – ${formatMinute(schedule.endMinuteOfDay)}"
         val dayLabel = when (schedule.days) {
             QuietHours.ALL_DAYS -> "every day"
