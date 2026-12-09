@@ -76,12 +76,12 @@ closes that gap without turning anything on.
       release not debuggable; version 2.14.0/94 consistent everywhere
 - [x] All local gates: 215 CI tests (2 capability-aware skips), 42 hosting tests, privacy scan
 - [x] Signed release built from the owner keystore (never committed): AAB + APK, both pin `c8c02d08…`
-- [x] Verify artifacts: v2/v3 APK, v1 AAB (726 entries), versionCode 94, minSdk 26, targetSdk 36,
+- [x] Verify artifacts: v2/v3 APK, v1 AAB (680 entries), versionCode 94, minSdk 26, targetSdk 36,
       arm64-v8a + armeabi-v7a, no `debuggable`
 - [x] Publish release surface: `android.json` → 2.14.0/94, redirects + download page + SHA256SUMS,
       `hosting/public/downloads/releases/2.14.0/`
-- [ ] Owner: R8-minified rebuild on a ≥6 GB host if a shrunk Play artifact is preferred
-      (this sandbox built with `-PgagaSkipMinify=true` after R8 was OOM-killed twice)
+- [x] Shipping artifacts are the R8-minified, resource-shrunk CI build from PR #26
+      (APK 52.6 MB, AAB 40.8 MB); the unshrunk sandbox build was discarded
 
 ## Owner-only actions (cannot be done from any sandbox)
 - [ ] Grant the service account Release manager on the app in Play Console, or supply a Play Developer API key

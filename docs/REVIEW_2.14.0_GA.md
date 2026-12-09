@@ -135,7 +135,7 @@ Run locally against this working tree:
 | `ci/verify_firebase_release_config.py` | passed — project `oumagaorg`, plan `spark` |
 | `ci/check_wallet_flag_parity.py` | passed — all money flags false |
 | `ci/verify_artifact_signature.py` (APK) | passed — v2, pin match |
-| `ci/verify_artifact_signature.py` (AAB) | passed — v1, 726 entries, pin match |
+| `ci/verify_artifact_signature.py` (AAB) | passed — v1, 680 entries, pin match |
 | `:app:bundleRelease` | BUILD SUCCESSFUL |
 | `:app:assembleRelease` | BUILD SUCCESSFUL |
 
@@ -150,38 +150,40 @@ repository.
 
 ## 4. Build provenance
 
-Both artifacts were built in this sandbox from the working tree with:
+The shipping artifacts are the ones the `build` job produced on PR #26, with
+R8 minification and resource shrinking **on** — the same configuration a Play
+upload uses:
 
 ```
-./gradlew :app:bundleRelease :app:assembleRelease \
-  -PgagaSkipMinify=true \
-  -Pkotlin.compiler.execution.strategy=in-process \
-  -Dorg.gradle.jvmargs="-Xmx1900m -XX:MaxMetaspaceSize=900m ..."
+./gradlew :app:bundleRelease :app:assembleRelease
 ```
 
-**Minification caveat.** The sandbox has 3.8 GB of RAM and no swap. A full R8
-pass over the LiveKit + Firebase + Compose graph was OOM-killed by the kernel
-twice, so the artifacts here were produced with `-PgagaSkipMinify=true`. The
-code is otherwise identical; it is simply not shrunk or obfuscated, which makes
-the APK larger than a Play-optimised build. The minified configuration is not
-untested: the `build` CI job compiles the same graph with shrinking **on** and
-passed on PR #25. For a Play upload the owner can either accept this artifact or
-rebuild with R8 on a machine with ≥6 GB of RAM; both are signed by the same key
-and carry the same version.
+A first attempt to build in this sandbox with `-PgagaSkipMinify=true` succeeded
+but produced an unshrunk APK (70.4 MB). That artifact was discarded in favour of
+the CI build, which runs the real R8 pass over the LiveKit + Firebase + Compose
+graph and finished in 10m02s. The sandbox itself has 3.8 GB of RAM and no swap,
+so R8 there was OOM-killed twice; CI is the correct place to produce the shrunk
+artifact, and `-PgagaSkipMinify=true` remains the documented escape hatch for
+low-memory hosts only.
 
 **Signing.** The release keystore was decoded from the owner-supplied base64
 outside the repository, verified against the pinned certificate, and passed to
 Gradle through environment variables. It was never committed. The APK verifies
 under APK Signature Scheme v2 and v3; the AAB verifies as a v1 JAR signature
-with 726 entries. Both carry certificate
+with 680 entries. Both carry certificate
 `c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91`.
 
 ## 5. Artifacts
 
 | Artifact | Size | SHA-256 |
 | --- | --- | --- |
-| `GaGa-2.14.0-release.apk` | 70,381,023 bytes | `70ad912b42fb8ec984e1b2de020a267fb8013a8965e2f879693082f39b868b7f` |
-| `GaGa-2.14.0-release.aab` | 48,348,783 bytes | `8944c8f4a5bafdd47735631adfacab63e4fbff1bdad8ea61a62d2309d9f255dc` |
+| `GaGa-2.14.0-release.apk` | 52,641,794 bytes | `cb2d82c0bc0b814efc064d598c1b6671f1f6776554554a0915078d6223e5624c` |
+| `GaGa-2.14.0-release.aab` | 40,808,861 bytes | `81752ce0d075610861fdb9bb4e7c37bc3fb4338bd48f943e9a6195d3d8dcfd0e` |
+
+Both are minified with R8 and resource-shrunk. The unsigned intermediates
+(`GaGa-2.14.0-release-unsigned.apk`, `-unsigned.aab`) and the size-limited
+`GaGa-2.14.0-compact-unsigned.apk` are kept in the CI artifact bundle for
+audit but are **not** Play-ready and must never be uploaded.
 
 The APK contains `arm64-v8a` and `armeabi-v7a` native libraries only, targets SDK
 36, and has a minimum SDK of 26 (Android 8.0). The AAB contains the same two

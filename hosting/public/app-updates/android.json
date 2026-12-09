@@ -10,9 +10,9 @@
     "apk": {
       "versionCode": 94,
       "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.14.0-build94/GaGa-2.14.0-release.apk",
-      "sha256": "70ad912b42fb8ec984e1b2de020a267fb8013a8965e2f879693082f39b868b7f",
+      "sha256": "cb2d82c0bc0b814efc064d598c1b6671f1f6776554554a0915078d6223e5624c",
       "signingCertSha256": "c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91",
-      "sizeBytes": 70381023
+      "sizeBytes": 52641794
     },
     "play": {
       "versionCode": 0,
