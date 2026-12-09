@@ -1,17 +1,27 @@
 package app.gagachat.push
 
 import android.content.Context
+import app.gagachat.core.data.preferences.ConversationNotificationPreferences
+import app.gagachat.core.data.preferences.FavoritePeoplePreferences
+import app.gagachat.core.data.preferences.NotificationPreview
+import app.gagachat.core.data.preferences.QuietHoursPreferences
 import app.gagachat.core.data.preferences.SettingsPreferences
 import app.gagachat.core.data.updates.AppUpdateRepository
 import app.gagachat.core.data.updates.UpdatePreferences
+import app.gagachat.core.model.NotificationAccountPolicy
+import app.gagachat.core.model.NotificationDelivery
+import app.gagachat.core.model.NotificationDeliveryPolicy
+import app.gagachat.core.model.NotificationPreviewLevel
+import app.gagachat.core.model.NotificationVibration
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import java.time.ZonedDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Turns an inbound FCM `data` payload into the right notification (PDF \u00a78 /
- * Master Spec \u00a7C \u2014 notifications).
+ * Turns an inbound FCM `data` payload into the right notification (PDF §8 /
+ * Master Spec §C — notifications).
  *
  * This is the single place that decides *what* a push looks like; the transport
  * that delivered it ([GagaFirebaseMessagingService]) stays deliberately thin.
@@ -19,11 +29,16 @@ import javax.inject.Singleton
  * Android service, and that a future transport (e.g. a WorkManager-driven
  * fallback) can reuse it unchanged.
  *
- * Every notification respects the user's in-app preferences: if notifications
- * are disabled nothing is posted, and if message sounds are disabled the message
- * notification is silent. Nothing here touches the database directly \u2014 it only
- * posts notifications and records the pending deep link so the UI can react when
- * it comes to the foreground.
+ * ## Why the decision lives in a pure policy
+ *
+ * Delivery is not one boolean. It is the product of five independent sources:
+ * the account switch, the per-chat override, a timed mute, the quiet-hours
+ * schedule and Android's own DND. Those are resolved by
+ * [NotificationDeliveryPolicy] — a pure function with no Android or I/O — and
+ * this class only gathers the inputs and hands the answer to
+ * [NotificationHelper]. That keeps the rules testable and makes it impossible
+ * for the notification builder to "helpfully" re-enable a sound the policy
+ * turned off.
  *
  * ## Call pushes and LiveKit
  *
@@ -32,7 +47,7 @@ import javax.inject.Singleton
  * by `create-call` / `send-fcm-push` as a *data-only* message, which is why
  * the payload (not the notification block) is authoritative here. The tap
  * deep-links into the incoming-call surface, which then asks the server for its
- * own LiveKit access token \u2014 no credential ever travels in the push.
+ * own LiveKit access token — no credential ever travels in the push.
  */
 @Singleton
 class PushHandler @Inject constructor(
@@ -43,6 +58,9 @@ class PushHandler @Inject constructor(
     private val updates: AppUpdateRepository,
     private val updatePreferences: UpdatePreferences,
     private val conversationDao: app.gagachat.core.database.dao.ConversationDao,
+    private val conversationNotifications: ConversationNotificationPreferences,
+    private val quietHoursPreferences: QuietHoursPreferences,
+    private val favorites: FavoritePeoplePreferences,
 ) {
 
     /**
@@ -60,6 +78,7 @@ class PushHandler @Inject constructor(
         // recipient_user_id. Old clients used user_id/callee_id/recipient_id.
         // Reject conflicting fields AND account-switch leftovers.
         if (!app.gagachat.core.model.PushRecipientPolicy.canDisplay(currentUser, data)) return
+
         val preview = settingsPreferences.notificationPreview.first()
         val locked = settingsPreferences.appLockEnabled.first()
         val notificationsEnabled = settingsPreferences.notificationsEnabled.first()
@@ -73,11 +92,18 @@ class PushHandler @Inject constructor(
         val callId = data["callId"] ?: data["call_id"]
         val callerName = data["callerName"] ?: data["caller_name"]
         val rawTitle = data["title"] ?: callerName ?: notificationTitle ?: "GaGa Chat"
-        val title = if (locked || preview == app.gagachat.core.data.preferences.NotificationPreview.NONE) "GaGa Chat" else rawTitle
-        val body = if (!locked && preview == app.gagachat.core.data.preferences.NotificationPreview.FULL) data["body"] ?: data["message_preview"] ?: notificationBody ?: "New message" else "Open GaGa to view"
-        val isVideo = data["callType"] == "video"
-            || data["call_type"] == "video"
-            || data["is_video"].equals("true", ignoreCase = true)
+        // Non-message branches (friend requests, security) have no per-chat
+        // override, so they use the account preview here. The message branch
+        // below recomputes its own preview through the delivery policy.
+        val title = if (locked || preview == NotificationPreview.NONE) "GaGa Chat" else rawTitle
+        val body = if (!locked && preview == NotificationPreview.FULL) {
+            data["body"] ?: data["message_preview"] ?: notificationBody ?: "New message"
+        } else {
+            "Open GaGa to view"
+        }
+        val isVideo = data["callType"] == "video" ||
+            data["call_type"] == "video" ||
+            data["is_video"].equals("true", ignoreCase = true)
         val isGroup = data["isGroup"] == "true" || type == "group" || type == "group_message"
 
         when (type) {
@@ -96,24 +122,39 @@ class PushHandler @Inject constructor(
                 )
                 if (posted) updatePreferences.markNotified(available.versionCode)
             }
+
             "call", "incoming_call" -> {
                 if (callId == null || !privacyApi.validateIncomingCall(callId, data["caller_id"] ?: data["callerId"])) return
-                if (conversationId != null) {
-                    if (androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
-                        PendingDeepLink.set(app.gagachat.feature.calls.navigation.CallRoutes.incomingCall(conversationId, callId, isVideo))
-                        return
-                    }
-                    NotificationHelper.showIncomingCall(
-                        context = context,
-                        conversationId = conversationId,
-                        callId = callId,
-                        soundEnabled = settingsPreferences.callSoundsEnabled.first(),
-                        vibrationEnabled = settingsPreferences.callVibrationEnabled.first(),
-                        callerName = title,
-                        isVideo = isVideo,
-                        notificationsEnabled = notificationsEnabled,
+                if (conversationId == null) return
+
+                // A call is the one event that may break through a muted chat, so
+                // it is resolved by the call path rather than the message path.
+                val callDelivery = resolveCallDelivery(
+                    conversationId = conversationId,
+                    owner = currentUser,
+                    callerId = data["caller_id"] ?: data["callerId"],
+                    notificationsEnabled = notificationsEnabled,
+                )
+                if (!callDelivery.post) return
+
+                if (androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState
+                        .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+                ) {
+                    PendingDeepLink.set(
+                        app.gagachat.feature.calls.navigation.CallRoutes.incomingCall(conversationId, callId, isVideo),
                     )
+                    return
                 }
+                NotificationHelper.showIncomingCall(
+                    context = context,
+                    conversationId = conversationId,
+                    callId = callId,
+                    soundEnabled = callDelivery.sound,
+                    vibrationEnabled = callDelivery.vibration != NotificationVibration.OFF,
+                    callerName = title,
+                    isVideo = isVideo,
+                    notificationsEnabled = notificationsEnabled,
+                )
             }
 
             "call_cancel", "call_ended" -> {
@@ -157,27 +198,95 @@ class PushHandler @Inject constructor(
             }
 
             else -> {
-                if (conversationId != null) {
-                    // A muted conversation is silent and produces no notification,
-                    // matching the in-app mute switch the user set in Home/Chat.
-                    val muted = conversationDao.getById(conversationId)?.isMuted == true
-                    if (!PushNotificationPolicy.shouldPostMessage(muted, notificationsEnabled)) return
-                    NotificationHelper.showMessage(
-                        context = context,
-                        conversationId = conversationId,
-                        title = title,
-                        body = body,
-                        isGroup = isGroup,
-                        soundEnabled = soundsEnabled,
+                if (conversationId == null) return
+                val conversation = conversationDao.getById(conversationId)
+                val overrides = conversationNotifications.observe(conversationId).first()
+                val delivery = NotificationDeliveryPolicy.resolveMessage(
+                    account = NotificationAccountPolicy(
                         notificationsEnabled = notificationsEnabled,
-                        messageId = data["messageId"] ?: data["message_id"],
-                        senderName = data["senderName"] ?: data["sender_name"] ?: title,
-                        senderAvatar = data["senderAvatar"] ?: data["sender_avatar"],
-                    )
-                }
+                        messageSoundsEnabled = soundsEnabled,
+                        preview = preview.toLevel(),
+                    ),
+                    conversation = overrides,
+                    // The permanent mute lives on the conversation row because it
+                    // is account state other devices must observe; timed mutes are
+                    // local and live in the override document.
+                    isMuted = conversation?.isMuted == true,
+                    quietHours = quietHoursPreferences.observe().first(),
+                    now = ZonedDateTime.now(),
+                    isFavorite = isFavoriteSender(currentUser, data),
+                    isMention = isMention(data),
+                    systemDndActive = SystemDnd.isActive(context),
+                    hideContent = locked,
+                )
+                if (!delivery.post) return
+
+                NotificationHelper.showMessage(
+                    context = context,
+                    conversationId = conversationId,
+                    title = rawTitle,
+                    body = data["body"] ?: data["message_preview"] ?: notificationBody ?: "New message",
+                    delivery = delivery,
+                    isGroup = isGroup,
+                    notificationsEnabled = notificationsEnabled,
+                    channelId = NotificationChannels.messageChannelFor(context, overrides, isGroup),
+                    messageId = data["messageId"] ?: data["message_id"],
+                    senderName = data["senderName"] ?: data["sender_name"] ?: rawTitle,
+                    senderAvatar = data["senderAvatar"] ?: data["sender_avatar"],
+                )
             }
         }
     }
+
+    /**
+     * Resolves an incoming call against quiet hours and system DND.
+     *
+     * Favourites are checked so "favourites can still call me" works even when
+     * the user turned off "calls still ring" during quiet hours.
+     */
+    private suspend fun resolveCallDelivery(
+        conversationId: String,
+        owner: String,
+        callerId: String?,
+        notificationsEnabled: Boolean,
+    ): NotificationDelivery {
+        val overrides = conversationNotifications.observe(conversationId).first()
+        return NotificationDeliveryPolicy.resolveCall(
+            account = NotificationAccountPolicy(
+                notificationsEnabled = notificationsEnabled,
+                messageSoundsEnabled = settingsPreferences.callSoundsEnabled.first(),
+                vibrationEnabled = settingsPreferences.callVibrationEnabled.first(),
+            ),
+            conversation = overrides,
+            quietHours = quietHoursPreferences.observe().first(),
+            now = ZonedDateTime.now(),
+            isFavorite = isFavoriteUser(owner, callerId),
+            systemDndActive = SystemDnd.isActive(context),
+        )
+    }
+
+    /** True when the sender of this push is in the user's favourites. */
+    private suspend fun isFavoriteSender(owner: String, data: Map<String, String>): Boolean =
+        isFavoriteUser(owner, data["sender_id"] ?: data["senderId"])
+
+    private suspend fun isFavoriteUser(owner: String, userId: String?): Boolean {
+        if (userId.isNullOrBlank()) return false
+        return runCatching { favorites.observe(owner).first().contains(userId) }.getOrDefault(false)
+    }
+
+    /** True when the message mentions the user or replies to one of their messages. */
+    private fun isMention(data: Map<String, String>): Boolean =
+        data["mentions_me"].equals("true", ignoreCase = true) ||
+            data["is_mention"].equals("true", ignoreCase = true) ||
+            data["mentions"].equals("true", ignoreCase = true) ||
+            data["is_reply"].equals("true", ignoreCase = true)
+}
+
+/** Maps the account-level preview enum onto the policy's resolved level. */
+private fun NotificationPreview.toLevel(): NotificationPreviewLevel = when (this) {
+    NotificationPreview.FULL -> NotificationPreviewLevel.FULL
+    NotificationPreview.SENDER_ONLY -> NotificationPreviewLevel.SENDER_ONLY
+    NotificationPreview.NONE -> NotificationPreviewLevel.NONE
 }
 
 /**

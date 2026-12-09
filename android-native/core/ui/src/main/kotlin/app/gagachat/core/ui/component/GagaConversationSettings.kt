@@ -43,6 +43,14 @@ fun GagaConversationSettings(
     announcementsOnly: Boolean = false,
     announcementsEnabled: Boolean = false,
     onAnnouncementsChange: ((Boolean) -> Unit)? = null,
+    /**
+     * Opens the per-conversation notification screen (sound, vibration,
+     * previews, timed mute, mentions-only). Hidden when null so a screen that
+     * cannot navigate there never shows a dead row.
+     */
+    onOpenNotificationSettings: (() -> Unit)? = null,
+    /** Short summary of the per-chat overrides, e.g. "Custom sound · Muted 1 h". */
+    notificationSummary: String? = null,
 ) {
     Column {
         ListItem(
@@ -61,6 +69,20 @@ fun GagaConversationSettings(
                     modifier = Modifier.semantics { contentDescription = "Pin to top" })
             },
         )
+        if (onOpenNotificationSettings != null) {
+            ListItem(
+                headlineContent = { Text("Custom notifications") },
+                supportingContent = {
+                    Text(
+                        notificationSummary
+                            ?: "Sound, vibration, previews and mute for this chat",
+                    )
+                },
+                modifier = Modifier
+                    .testTag("chat-notification-settings-row")
+                    .clickable(enabled = enabled, onClick = onOpenNotificationSettings),
+            )
+        }
         if (onDisappearingChange != null) {
             DisappearingOverrideRow(
                 seconds = disappearingSeconds,

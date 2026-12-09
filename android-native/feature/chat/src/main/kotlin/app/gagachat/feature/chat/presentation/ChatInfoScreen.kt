@@ -89,6 +89,7 @@ fun ChatInfoRoute(
     onOpenProfile: (userId: String) -> Unit,
     onSendMoney: () -> Unit,
     onOpenGroupInfo: (groupId: String) -> Unit,
+    onOpenNotificationSettings: (conversationId: String) -> Unit,
     viewModel: ChatInfoViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -227,6 +228,9 @@ fun ChatInfoRoute(
                 disappearingSeconds = state.disappearingSeconds,
                 disappearingEnabled = state.disappearingLoaded && !settingsBusy,
                 onDisappearingChange = viewModel::setDisappearing,
+                onOpenNotificationSettings = {
+                    onOpenNotificationSettings(state.conversationId)
+                },
             )
 
             // The gallery must use the same private-media URL resolver as the

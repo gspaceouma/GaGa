@@ -28,7 +28,11 @@ fun SensitiveScreenEffect() {
         val previous = window.attributes.flags
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose {
-            if (previous and WindowManager.LayoutParams.FLAG_SECURE == 0) {
+            // Never clear a flag the account-wide setting owns: the screen only
+            // borrowed FLAG_SECURE for its own lifetime.
+            if (previous and WindowManager.LayoutParams.FLAG_SECURE == 0 &&
+                !ScreenshotProtection.enabled
+            ) {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
         }
@@ -47,5 +51,45 @@ fun SensitiveScreenEffect() {
 fun Activity.applyRecentsProtection(hidePreview: Boolean) {
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
         setRecentsScreenshotEnabled(!hidePreview)
+    }
+}
+
+/**
+ * Account-wide screenshot/recording protection.
+ *
+ * This is the opt-in, always-on counterpart to [SensitiveScreenEffect]: when the
+ * user turns on "Block screenshots" in Privacy settings, every screen of the app
+ * carries FLAG_SECURE instead of only the secret-bearing ones. It is applied
+ * from the Activity so it also survives navigation and keeps the Recents
+ * thumbnail blank on releases that ignore `setRecentsScreenshotEnabled`.
+ *
+ * Turning the setting back off clears the flag, which is why the flag is
+ * cleared unconditionally rather than restored from a snapshot: the Activity
+ * owns the baseline, and a screen-level effect that ran earlier may have left
+ * the flag set.
+ */
+fun Activity.applyScreenshotProtection(enabled: Boolean) {
+    ScreenshotProtection.set(enabled)
+    if (enabled) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    } else {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+}
+
+/**
+ * Process-wide record of the account-wide screenshot setting.
+ *
+ * [SensitiveScreenEffect] needs to know whether FLAG_SECURE is owned by the
+ * account setting before it restores a snapshot taken before that setting was
+ * switched on; without this the two could clear each other's flag.
+ */
+object ScreenshotProtection {
+    @Volatile
+    var enabled: Boolean = false
+        private set
+
+    fun set(value: Boolean) {
+        enabled = value
     }
 }

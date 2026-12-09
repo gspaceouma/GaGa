@@ -8,6 +8,7 @@ import app.gagachat.core.data.preferences.AppLanguage
 import app.gagachat.core.data.preferences.CallToneStyle
 import app.gagachat.core.data.preferences.ChatBackground
 import app.gagachat.core.data.preferences.MediaDownloadPolicy
+import app.gagachat.core.data.preferences.QuietHoursPreferences
 import app.gagachat.core.data.preferences.SettingsPreferences
 import app.gagachat.core.data.preferences.TextScale
 import app.gagachat.core.data.preferences.ThemeMode
@@ -18,6 +19,7 @@ import app.gagachat.core.data.repository.UserRepository
 import app.gagachat.core.data.updates.AppUpdateRepository
 import app.gagachat.core.model.User
 import app.gagachat.core.model.AccountPrivacy
+import app.gagachat.core.model.QuietHours
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.CancellationException
@@ -58,6 +60,8 @@ data class SettingsUiState(
     val callSoundsEnabled: Boolean = true,
     val callVibrationEnabled: Boolean = true,
     val callToneStyle: CallToneStyle = CallToneStyle.GTA,
+    /** Do Not Disturb schedule applied to messages and (optionally) calls. */
+    val quietHours: QuietHours = QuietHours(),
     val readReceiptsEnabled: Boolean = true,
     val shareLastSeenEnabled: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -69,6 +73,8 @@ data class SettingsUiState(
     val appLockEnabled: Boolean = false,
     val appLockTimeout: AppLockTimeout = AppLockTimeout.IMMEDIATELY,
     val appLockHideRecents: Boolean = true,
+    /** Account-wide FLAG_SECURE: blocks screenshots and screen recording. */
+    val screenshotProtection: Boolean = false,
     val layoutSize: app.gagachat.core.model.LayoutSize = app.gagachat.core.model.LayoutSize.COMPACT,
     val textScale: TextScale = TextScale.DEFAULT,
     val language: AppLanguage = AppLanguage.ENGLISH,
@@ -89,6 +95,7 @@ class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
     private val settingsPreferences: SettingsPreferences,
+    private val quietHoursPreferences: QuietHoursPreferences,
     private val messageSoundPlayer: app.gagachat.core.data.media.GagaSoundPlayer,
     private val callSoundPlayer: app.gagachat.feature.calls.call.CallSoundPlayer,
     private val api: app.gagachat.core.network.rest.SupabaseRestApi,
@@ -150,6 +157,8 @@ class SettingsViewModel @Inject constructor(
 
     private fun observePreferences() {
         viewModelScope.launch { settingsPreferences.notificationPreview.collect { value -> _state.update { it.copy(preview = value) } } }
+        viewModelScope.launch { quietHoursPreferences.observe().collect { value -> _state.update { it.copy(quietHours = value) } } }
+        viewModelScope.launch { settingsPreferences.screenshotProtection.collect { value -> _state.update { it.copy(screenshotProtection = value) } } }
         viewModelScope.launch { settingsPreferences.accountPrivacy.collect { value -> _state.update { it.copy(privacy = value) } } }
         viewModelScope.launch {
             settingsPreferences.notificationsEnabled.collect { v ->
@@ -301,6 +310,42 @@ class SettingsViewModel @Inject constructor(
 
     fun previewOutgoingRingback() = callSoundPlayer.previewOutgoing()
 
+    /**
+     * Do Not Disturb schedule. Every setter writes the whole sanitised record so
+     * the stored window can never be left half-updated (e.g. start changed but
+     * days not), and [QuietHours.sanitized] clamps out-of-range minutes.
+     */
+    fun setQuietHoursEnabled(enabled: Boolean) =
+        viewModelScope.launch { quietHoursPreferences.setEnabled(enabled) }
+
+    fun setQuietHoursWindow(startMinuteOfDay: Int, endMinuteOfDay: Int) =
+        viewModelScope.launch {
+            quietHoursPreferences.set(
+                _state.value.quietHours.copy(
+                    startMinuteOfDay = startMinuteOfDay,
+                    endMinuteOfDay = endMinuteOfDay,
+                ).sanitized(),
+            )
+        }
+
+    fun setQuietHoursDays(days: Set<Int>) =
+        viewModelScope.launch {
+            quietHoursPreferences.set(_state.value.quietHours.copy(days = days).sanitized())
+        }
+
+    fun setQuietHoursAllowFavorites(allow: Boolean) =
+        viewModelScope.launch {
+            quietHoursPreferences.set(_state.value.quietHours.copy(allowFavorites = allow))
+        }
+
+    fun setQuietHoursCallsStillRing(stillRing: Boolean) =
+        viewModelScope.launch {
+            quietHoursPreferences.set(_state.value.quietHours.copy(callsStillRing = stillRing))
+        }
+
+    fun resetQuietHours() =
+        viewModelScope.launch { quietHoursPreferences.set(QuietHours()) }
+
     fun setCallSoundsEnabled(enabled: Boolean) =
         viewModelScope.launch { settingsPreferences.setCallSoundsEnabled(enabled) }
 
@@ -354,6 +399,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setAppLockHideRecents(hide: Boolean) =
         viewModelScope.launch { settingsPreferences.setAppLockHideRecents(hide) }
+
+    /**
+     * Blocks screenshots and screen recording app-wide. MainActivity observes the
+     * same preference and applies FLAG_SECURE to the window, so this setter only
+     * has to persist the choice.
+     */
+    fun setScreenshotProtection(enabled: Boolean) =
+        viewModelScope.launch { settingsPreferences.setScreenshotProtection(enabled) }
 
     fun setLayoutSize(size: app.gagachat.core.model.LayoutSize) =
         viewModelScope.launch { settingsPreferences.setLayoutSize(size) }

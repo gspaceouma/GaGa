@@ -13,6 +13,8 @@ import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import app.gagachat.MainActivity
 import app.gagachat.R
+import app.gagachat.core.model.NotificationDelivery
+import app.gagachat.core.model.NotificationPreviewLevel
 import app.gagachat.feature.calls.navigation.CallRoutes
 
 /**
@@ -32,8 +34,14 @@ object NotificationHelper {
     /**
      * Direct or group message notification.
      *
-     * @param soundEnabled when false the notification is posted silently (the
-     *   user turned off "Message sounds").
+     * @param delivery the resolved decision from
+     *   [app.gagachat.core.model.NotificationDeliveryPolicy]. It carries whether
+     *   the notification may make a sound, how it vibrates and how much of the
+     *   message may be shown. Passing the decision in (rather than a bare
+     *   `soundEnabled` boolean) is what keeps the account setting, the per-chat
+     *   override, quiet hours and system DND from disagreeing with each other.
+     * @param channelId the channel that already carries the right tone and
+     *   vibration; see [NotificationChannels.messageChannelFor].
      * @param messageId the server message id, used to key the notification when
      *   available so a later update replaces the same entry.
      * @param senderName/senderAvatar identify the sender inside MessagingStyle.
@@ -44,17 +52,19 @@ object NotificationHelper {
         conversationId: String,
         title: String,
         body: String,
+        delivery: NotificationDelivery,
         isGroup: Boolean = false,
-        soundEnabled: Boolean = true,
         notificationsEnabled: Boolean = true,
         notificationId: Int = conversationId.hashCode(),
         messageId: String? = null,
         senderName: String? = null,
         senderAvatar: String? = null,
         canReply: Boolean = true,
+        channelId: String? = null,
     ) {
-        if (!notificationsEnabled) return
-        val channel = if (isGroup) NotificationChannels.GROUP_MESSAGES else NotificationChannels.MESSAGES
+        if (!notificationsEnabled || !delivery.post) return
+        val channel = channelId
+            ?: if (isGroup) NotificationChannels.GROUP_MESSAGES else NotificationChannels.MESSAGES
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             data = android.net.Uri.parse("gagachat://chat/$conversationId")
@@ -66,31 +76,55 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val sender = Person.Builder()
-            .setName(senderName?.takeIf { it.isNotBlank() } ?: title)
-            .setKey(conversationId)
-            .build()
-        val me = Person.Builder().setName("You").build()
-        val style = NotificationCompat.MessagingStyle(me)
-            .setConversationTitle(if (isGroup) title else null)
-            .addMessage(body, System.currentTimeMillis(), sender)
+        // The preview level decides what the shade and lock screen may reveal.
+        // Hiding content is not cosmetic: a "Hide everything" chat must not leak
+        // its text through the notification body.
+        val previewTitle = when (delivery.preview) {
+            NotificationPreviewLevel.NONE -> "GaGa Chat"
+            else -> title
+        }
+        val previewBody = when (delivery.preview) {
+            NotificationPreviewLevel.FULL -> body
+            NotificationPreviewLevel.SENDER_ONLY -> if (isGroup) "New messages" else "New message"
+            NotificationPreviewLevel.NONE -> "Open GaGa to view"
+        }
 
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(privatePreview(context, channel))
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(style)
+            .setContentTitle(previewTitle)
+            .setContentText(previewBody)
             .setAutoCancel(true)
             .setCategory(if (isGroup) NotificationCompat.CATEGORY_SOCIAL else NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(
+                if (delivery.sound) NotificationCompat.PRIORITY_HIGH
+                else NotificationCompat.PRIORITY_DEFAULT,
+            )
             .setContentIntent(pending)
-            .setGroup(GROUP_KEY_MESSAGES)
-            // Android 11+ conversation-aware bundling: each conversation keeps
-            // its own notification entry while sharing the app summary.
+            // Per-conversation group: each thread collapses into its own stack
+            // instead of every chat sharing one app-wide pile.
+            .setGroup(groupKey(conversationId))
+            // Android 11+ conversation-aware bundling.
             .setShortcutId(conversationId)
-        if (!soundEnabled) builder.setSilent(true)
+
+        if (delivery.preview == NotificationPreviewLevel.FULL) {
+            val sender = Person.Builder()
+                .setName(senderName?.takeIf { it.isNotBlank() } ?: title)
+                .setKey(conversationId)
+                .build()
+            val me = Person.Builder().setName("You").build()
+            builder.setStyle(
+                NotificationCompat.MessagingStyle(me)
+                    .setConversationTitle(if (isGroup) title else null)
+                    .addMessage(body, System.currentTimeMillis(), sender),
+            )
+        }
+
+        // The channel already has the right tone in the common case, but quiet
+        // hours and system DND are resolved per message and must silence a
+        // channel that would otherwise ring.
+        if (!delivery.sound) builder.setSilent(true)
 
         if (canReply) {
             builder.addAction(replyAction(context, conversationId, notificationId))
@@ -98,7 +132,7 @@ object NotificationHelper {
         }
 
         val posted = post(context, notificationId, builder.build())
-        if (posted) postGroupSummary(context, channel)
+        if (posted) postGroupSummary(context, channel, conversationId, notificationId)
     }
 
     /** Inline reply action backed by [NotificationReplyReceiver]. */
@@ -364,19 +398,30 @@ object NotificationHelper {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
 
-    /** Posts the single summary that stacks all per-conversation message groups. */
-    private fun postGroupSummary(context: Context, channel: String) {
+    /**
+     * Posts the summary for one conversation's group.
+     *
+     * Android only renders a group summary once the group has more than one
+     * child, so a single message still appears as the message itself rather than
+     * as a "New messages" placeholder.
+     */
+    private fun postGroupSummary(
+        context: Context,
+        channel: String,
+        conversationId: String,
+        notificationId: Int,
+    ) {
         val summary = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("GaGa Chat")
             .setContentText("New messages")
-            .setGroup(GROUP_KEY_MESSAGES)
+            .setGroup(groupKey(conversationId))
             .setGroupSummary(true)
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(privatePreview(context, channel))
             .build()
-        post(context, GROUP_SUMMARY_ID, summary)
+        post(context, notificationId + GROUP_SUMMARY_OFFSET, summary)
     }
 
     private fun post(context: Context, id: Int, notification: android.app.Notification): Boolean {
@@ -434,18 +479,26 @@ object NotificationHelper {
         cancel(context, conversationId.hashCode() + 1)
     }
 
+    /**
+     * Cancels every notification for one conversation: the message entry and its
+     * group summary. Used by mark-as-read and by the reply receiver.
+     */
+    fun cancelConversation(context: Context, conversationId: String) {
+        val base = conversationId.hashCode()
+        cancel(context, base)
+        cancel(context, base + GROUP_SUMMARY_OFFSET)
+    }
+
     /** Cancels a previously posted notification (e.g. an incoming call that ended). */
     fun cancel(context: Context, id: Int) {
         runCatching { NotificationManagerCompat.from(context).cancel(id) }
     }
 
-    @Suppress("unused")
-    private fun systemManager(context: Context): NotificationManager? =
-        context.getSystemService(NotificationManager::class.java)
-
     /** Per-conversation group so threads stack independently. */
     private fun groupKey(conversationId: String) = "$GROUP_KEY_MESSAGES:$conversationId"
 
     private const val GROUP_KEY_MESSAGES = "gaga_messages_group"
-    private const val GROUP_SUMMARY_ID = 0x6A6A0001
+
+    /** Offset that keeps a group summary from colliding with the message id. */
+    private const val GROUP_SUMMARY_OFFSET = 50_000
 }

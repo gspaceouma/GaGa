@@ -28,6 +28,7 @@ import app.gagachat.navigation.GagaApp
 import app.gagachat.push.DeepLinkRouter
 import app.gagachat.security.AppLockGate
 import app.gagachat.core.ui.security.applyRecentsProtection
+import app.gagachat.core.ui.security.applyScreenshotProtection
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -91,6 +92,8 @@ class MainActivity : ComponentActivity() {
                 .collectAsStateWithLifecycle(initialValue = AppLockTimeout.IMMEDIATELY)
             val appLockHideRecents by settingsPreferences.appLockHideRecents
                 .collectAsStateWithLifecycle(initialValue = true)
+            val screenshotProtection by settingsPreferences.screenshotProtection
+                .collectAsStateWithLifecycle(initialValue = false)
 
             // Recents thumbnail protection is a window-level property, so it has
             // to be applied from the Activity rather than inside a composable.
@@ -98,6 +101,15 @@ class MainActivity : ComponentActivity() {
             // user has not asked for their screen to be hidden.
             LaunchedEffect(appLockEnabled, appLockHideRecents) {
                 this@MainActivity.applyRecentsProtection(hidePreview = appLockEnabled && appLockHideRecents)
+            }
+
+            // Account-wide screenshot protection is also window-level. It is
+            // applied here rather than in a screen so it covers every route and
+            // keeps the Recents thumbnail blank too. Screen-level
+            // SensitiveScreenEffect still adds the flag for secrets and restores
+            // the previous value on dispose, so the two never fight.
+            LaunchedEffect(screenshotProtection) {
+                this@MainActivity.applyScreenshotProtection(screenshotProtection)
             }
             val paletteId by settingsPreferences.themePalette
                 .collectAsStateWithLifecycle(initialValue = GagaPalette.AURORA.id)

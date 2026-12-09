@@ -143,6 +143,11 @@ data class CallUiState(
     val callWaitingEnabled: Boolean = true,
     /** Settings → Calls → Default speaker ("Automatic" follows the call type). */
     val defaultSpeaker: String = CallPreferences.AUTOMATIC,
+    /**
+     * True when Settings → Calls → Bluetooth behaviour is "Ask each call" and a
+     * headset is available. The call surface shows a one-tap choice.
+     */
+    val bluetoothPrompt: Boolean = false,
     /** Identity of the participant promoted to the full-width pinned tile. */
     val pinnedPeerId: String? = null,
     /** True while an "add participant" invite is in flight. */
@@ -229,6 +234,11 @@ class CallViewModel @Inject constructor(
      * free of SDK types (apart from the video renderer itself).
      */
     private fun observeCallManager() {
+        viewModelScope.launch {
+            liveKitCallManager.bluetoothPrompt.collect { pending ->
+                _state.update { it.copy(bluetoothPrompt = pending) }
+            }
+        }
         viewModelScope.launch {
             liveKitCallManager.durationSeconds.collect { seconds ->
                 if (activeCallId != null) {
@@ -398,6 +408,20 @@ class CallViewModel @Inject constructor(
                 _state.update { it.copy(callWaitingEnabled = enabled) }
             }
         }
+        viewModelScope.launch {
+            callPreferences.bluetoothBehaviour.collect { policy ->
+                liveKitCallManager.bluetoothPolicy = policy
+            }
+        }
+    }
+
+    /**
+     * Answers the "Ask each call" Bluetooth prompt. Kept in the ViewModel so the
+     * call surface never touches the SDK directly.
+     */
+    fun resolveBluetoothPrompt(useBluetooth: Boolean) {
+        liveKitCallManager.resolveBluetoothPrompt(useBluetooth)
+        _state.update { it.copy(bluetoothPrompt = false) }
     }
 
     private fun observeSignaling() {

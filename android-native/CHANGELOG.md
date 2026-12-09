@@ -4,6 +4,109 @@ All notable changes to the GaGa Chat native Android app are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.15.0] — versionCode 95
+
+**Notifications become per-conversation and honest about when they stay quiet,
+screenshots can be blocked account-wide, and the Bluetooth call-routing setting
+finally does something. No database migration, no column dropped, no signing
+change: 2.14.0 installs upgrade in place.**
+
+This release is the first one where every notification preference a user can
+touch actually reaches the code that posts the notification. The previous build
+had the switches — per-chat mute, sound, vibration — but the push handler read
+one global channel and ignored the conversation entirely. A switch that does
+nothing is worse than no switch, because it teaches people to distrust the
+whole settings screen. `ci/check_settings_truth.py` now fails the build if a
+setting is marked `LIVE` and its declared consumer symbol is not present in the
+source, so this class of drift cannot come back silently.
+
+### Added
+
+- **Per-conversation notification settings.** A new "Custom notifications" row
+  in Chat Info and Group Info opens `ChatNotificationSettingsScreen`, where each
+  chat can override sound, vibration, preview content and mute state
+  independently of the account-wide defaults. Stored as a single serialised
+  `ChatNotificationSettings` record per conversation in the
+  `gaga_notification_settings` DataStore, so a chat with no overrides costs
+  nothing and reads as `isDefault`.
+- **Custom per-chat ringtones.** `RingtoneManager.ACTION_RINGTONE_PICKER` is
+  launched from the chat's notification screen and the returned content URI is
+  persisted with `takePersistableUriPermission`, so a ringtone picked from a
+  third-party app keeps working after a reboot instead of silently reverting.
+- **Timed mute.** Mute for 1 hour, 8 hours, 1 week, or until turned back on.
+  Expiry is computed from `mutedUntilEpochMs` at post time rather than by a
+  scheduled alarm, so a mute that expired while the device was off is already
+  over when the device wakes.
+- **Mentions-only chats.** A chat can be muted for everything except `@`-mentions,
+  which is the only behaviour group chats actually need.
+- **Quiet hours / Do Not Disturb.** A start time, an end time, a per-weekday
+  selector, a "let favourites through" bypass and an independent "calls still
+  ring" switch. Windows that cross midnight are handled explicitly
+  (`QuietHours.crossesMidnight`, `QuietHoursPolicy.nextEnd`) because the naive
+  `start <= now <= end` comparison silently inverts for the most common
+  configuration — 22:00 to 07:00.
+- **`NotificationDeliveryPolicy`** in `core:model` — one pure function that
+  decides, for a given message and account state, whether to post, post silently
+  or suppress entirely, and at what preview level. Pure and unit-tested, so the
+  decision can be reasoned about without an Android device.
+- **Per-conversation notification groups.** Notifications now carry
+  `.setGroup(groupKey(conversationId))` plus a summary per conversation, so four
+  messages in one chat collapse into one expandable stack instead of four
+  independent rows that each have to be dismissed.
+- **Account-wide screenshot protection** (`privacy.screenshotProtection`).
+  `MainActivity` observes the setting and applies `FLAG_SECURE` to the window.
+  The existing per-screen `SensitiveScreenEffect` was changed to consult
+  `ScreenshotProtection.enabled` before clearing the flag on dispose, because
+  otherwise leaving a sensitive screen would clear a flag the account setting
+  owns and quietly disable protection for the rest of the session.
+- **`calls.bluetooth` is now real.** "Automatic" leaves AudioSwitch alone,
+  "Phone only" actively routes away from a connected headset and re-applies the
+  decision when a headset is plugged in mid-call, and "Ask each call" raises a
+  one-shot "Use Bluetooth?" prompt resolved through
+  `CallViewModel.resolveBluetoothPrompt`. The key was previously declared
+  `PLANNED`; it is now `LIVE` with `bluetoothPolicy` as its consumer.
+
+### Changed
+
+- `NotificationChannels` gained `MESSAGES_SILENT`, `MESSAGES_VIBRATE_ONLY`,
+  `MESSAGES_SOUND_ONLY`, `MESSAGES_SHORT_VIBRATE`, `MESSAGES_LONG_VIBRATE` and a
+  `MESSAGES_CUSTOM_PREFIX` family for custom ringtones, plus
+  `messageChannelFor(...)` to pick between them and
+  `pruneCustomMessageChannels(...)` so a user who tries ten ringtones does not
+  leave ten channels behind forever.
+- `PushHandler` was rewritten to resolve delivery through
+  `NotificationDeliveryPolicy` and to consult quiet hours, system DND and the
+  favourites list before posting. It no longer assumes a message is worth a
+  sound.
+- `NotificationHelper.showMessage` takes the resolved `NotificationDelivery`
+  and channel id rather than re-deriving them, and gained
+  `postGroupSummary` / `cancelConversation`.
+
+### Fixed
+
+- Leaving a screen wrapped in `SensitiveScreenEffect` no longer clears
+  `FLAG_SECURE` when account-wide screenshot protection is enabled.
+- A Bluetooth headset connected in the middle of a call no longer overrides an
+  explicit "Phone only" preference.
+
+### Verification
+
+- `ci/check_settings_truth.py` passes: every `LIVE` key names a consumer symbol
+  that exists in `android-native/` or `supabase/`.
+- `ci/verify_release_privacy.py` source scan passes.
+- 215 CI Python tests pass (2 skipped); 42 hosting tests pass.
+- New unit tests: `QuietHoursPolicyTest` and `NotificationDeliveryPolicyTest` in
+  `core:model`, covering midnight-crossing windows, weekday selection, the
+  favourites bypass, the calls-still-ring bypass, and every combination of
+  mute / mentions-only / preview level.
+
+### Not in this release
+
+Group calling, notification delivery on aggressive-battery OEMs and the
+terminated-app call path are unchanged in behaviour and still require physical
+device validation. See `docs/REVIEW_2.15.0.md` for the exact list of what is
+still unverified rather than fixed.
+
 ## [2.14.0] — versionCode 94
 
 **The wallet can now ask the server which money features are live, and says so

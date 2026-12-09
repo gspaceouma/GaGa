@@ -6,6 +6,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import app.gagachat.core.data.preferences.CallToneStyle
+import app.gagachat.core.model.ChatNotificationSettings
+import app.gagachat.core.model.NotificationSoundMode
+import app.gagachat.core.model.NotificationVibration
 import app.gagachat.feature.calls.call.CallToneAssets
 
 /**
@@ -42,8 +45,30 @@ object NotificationChannels {
     const val SECURITY = "gaga_security"
     const val UPDATES = "gaga_updates"
 
+    /**
+     * Message-channel variants for per-chat overrides.
+     *
+     * Android freezes a channel's sound and vibration once it is created, so a
+     * per-chat tone cannot be applied by changing a notification's extras — the
+     * notification must be posted on a channel that already has the right
+     * sound. Rather than create one channel per chat (which would put hundreds
+     * of entries in the system settings list), GaGa uses a small fixed matrix of
+     * combinations, plus one channel per distinct custom tone URI.
+     */
+    const val MESSAGES_SILENT = "gaga_messages_silent"
+    const val MESSAGES_VIBRATE_ONLY = "gaga_messages_vibrate_only"
+    const val MESSAGES_SOUND_ONLY = "gaga_messages_sound_only"
+    const val MESSAGES_SHORT_VIBRATE = "gaga_messages_short_vibrate"
+    const val MESSAGES_LONG_VIBRATE = "gaga_messages_long_vibrate"
+
+    /** Prefix for the one-channel-per-custom-tone family. */
+    const val MESSAGES_CUSTOM_PREFIX = "gaga_messages_custom_"
+
     /** Retained for backwards compatibility with older installs. */
     const val GENERAL = "gaga_general"
+
+    private val SHORT_VIBRATION = longArrayOf(0L, 120L)
+    private val LONG_VIBRATION = longArrayOf(0L, 400L, 180L, 400L)
 
     private data class CallChannelSpec(
         val id: String,
@@ -101,6 +126,71 @@ object NotificationChannels {
                 description = "New group chat messages"
                 enableVibration(true)
                 setSound(defaultSound, soundAttrs)
+            },
+        )
+
+        // Per-chat override variants. Importance stays DEFAULT so they still
+        // appear in the shade and on the lock screen, but they never peek.
+        manager.createNotificationChannel(
+            NotificationChannel(
+                MESSAGES_SILENT,
+                "Messages \u2022 silent",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "Chats you set to notify without a sound or vibration"
+                setSound(null, null)
+                enableVibration(false)
+            },
+        )
+
+        manager.createNotificationChannel(
+            NotificationChannel(
+                MESSAGES_VIBRATE_ONLY,
+                "Messages \u2022 vibration only",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "Chats you set to vibrate without a tone"
+                setSound(null, null)
+                enableVibration(true)
+                vibrationPattern = SHORT_VIBRATION
+            },
+        )
+
+        manager.createNotificationChannel(
+            NotificationChannel(
+                MESSAGES_SOUND_ONLY,
+                "Messages \u2022 sound only",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Chats you set to ring without vibrating"
+                setSound(defaultSound, soundAttrs)
+                enableVibration(false)
+            },
+        )
+
+        manager.createNotificationChannel(
+            NotificationChannel(
+                MESSAGES_SHORT_VIBRATE,
+                "Messages \u2022 short vibration",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Chats you set to a short vibration"
+                setSound(defaultSound, soundAttrs)
+                enableVibration(true)
+                vibrationPattern = SHORT_VIBRATION
+            },
+        )
+
+        manager.createNotificationChannel(
+            NotificationChannel(
+                MESSAGES_LONG_VIBRATE,
+                "Messages \u2022 long vibration",
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Chats you set to a long vibration"
+                setSound(defaultSound, soundAttrs)
+                enableVibration(true)
+                vibrationPattern = LONG_VIBRATION
             },
         )
 
@@ -204,5 +294,91 @@ object NotificationChannels {
                 },
             )
         }
+    }
+
+    /**
+     * Picks the message channel that already carries the right sound and
+     * vibration for [settings].
+     *
+     * Returns [GROUP_MESSAGES] or [MESSAGES] when the chat has no override, so
+     * the default experience keeps the two channels users already know. A custom
+     * tone gets its own channel, created on demand and named after the tone so
+     * the system settings list stays comprehensible.
+     */
+    fun messageChannelFor(
+        context: Context,
+        settings: ChatNotificationSettings,
+        isGroup: Boolean,
+    ): String {
+        val silentSound = settings.sound == NotificationSoundMode.SILENT
+        val vibrates = settings.vibration != NotificationVibration.OFF
+
+        if (silentSound) {
+            return if (vibrates) MESSAGES_VIBRATE_ONLY else MESSAGES_SILENT
+        }
+        if (!vibrates) return MESSAGES_SOUND_ONLY
+        if (settings.sound == NotificationSoundMode.CUSTOM && !settings.soundUri.isNullOrBlank()) {
+            return ensureCustomMessageChannel(context, settings.soundUri, settings.vibration)
+        }
+        return when (settings.vibration) {
+            NotificationVibration.SHORT -> MESSAGES_SHORT_VIBRATE
+            NotificationVibration.LONG -> MESSAGES_LONG_VIBRATE
+            // DEFAULT and OFF-with-sound both fall back to the account channels.
+            else -> if (isGroup) GROUP_MESSAGES else MESSAGES
+        }
+    }
+
+    /**
+     * Creates (or reuses) the channel for one custom tone URI.
+     *
+     * The channel id is derived from the URI so the same tone shared by several
+     * chats maps to one channel. A URI that cannot be parsed as a sound still
+     * gets a channel, but with no sound — failing to a silent notification is
+     * better than failing to post at all.
+     */
+    fun ensureCustomMessageChannel(
+        context: Context,
+        soundUri: String,
+        vibration: NotificationVibration,
+    ): String {
+        val manager = context.getSystemService(NotificationManager::class.java)
+            ?: return MESSAGES
+        val id = MESSAGES_CUSTOM_PREFIX + Integer.toHexString(soundUri.hashCode())
+        if (manager.getNotificationChannel(id) != null) return id
+
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val uri = runCatching { android.net.Uri.parse(soundUri) }.getOrNull()
+        val label = uri?.lastPathSegment?.takeIf { it.isNotBlank() } ?: "Custom tone"
+        manager.createNotificationChannel(
+            NotificationChannel(id, "Messages \u2022 $label", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Chats you gave a custom notification tone"
+                enableVibration(vibration != NotificationVibration.OFF)
+                if (vibration == NotificationVibration.LONG) vibrationPattern = LONG_VIBRATION
+                if (vibration == NotificationVibration.SHORT) vibrationPattern = SHORT_VIBRATION
+                setSound(uri, attrs)
+            },
+        )
+        return id
+    }
+
+    /**
+     * Deletes custom-tone channels that no chat references any more.
+     *
+     * Without this, changing a chat's tone five times would leave five channels
+     * in the system settings list forever. Called after a settings change with
+     * the URIs that are still in use.
+     */
+    fun pruneCustomMessageChannels(context: Context, keepUris: Set<String>) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val keepIds = keepUris.mapNotNull { uri ->
+            runCatching { MESSAGES_CUSTOM_PREFIX + Integer.toHexString(uri.hashCode()) }.getOrNull()
+        }.toSet()
+        manager.notificationChannels
+            .map { it.id }
+            .filter { it.startsWith(MESSAGES_CUSTOM_PREFIX) && it !in keepIds }
+            .forEach { manager.deleteNotificationChannel(it) }
     }
 }

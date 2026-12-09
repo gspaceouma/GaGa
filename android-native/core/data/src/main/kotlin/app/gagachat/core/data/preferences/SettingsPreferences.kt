@@ -178,6 +178,7 @@ class SettingsPreferences @Inject constructor(
     private val appLockKey = booleanPreferencesKey("app_lock_enabled")
     private val appLockTimeoutKey = stringPreferencesKey("app_lock_timeout")
     private val appLockHideRecentsKey = booleanPreferencesKey("app_lock_hide_recents")
+    private val screenshotProtectionKey = booleanPreferencesKey("screenshot_protection")
     private val layoutSizeKey = stringPreferencesKey("layout_size")
     private val textScaleKey = stringPreferencesKey("text_scale")
     private val languageKey = stringPreferencesKey("app_language")
@@ -268,6 +269,16 @@ class SettingsPreferences @Inject constructor(
     val appLockHideRecents: Flow<Boolean> =
         context.settingsDataStore.data.map { it[appLockHideRecentsKey] ?: true }
 
+    /**
+     * Account-wide screenshot/recording protection (FLAG_SECURE on the main
+     * window). Defaults to false because it is a deliberate trade-off: with it
+     * on, the user can no longer screenshot a conversation either. Applied by
+     * [app.gagachat.MainActivity], not by a screen-level effect, so it survives
+     * navigation and covers every surface including the Recents thumbnail.
+     */
+    val screenshotProtection: Flow<Boolean> =
+        context.settingsDataStore.data.map { it[screenshotProtectionKey] ?: false }
+
     val layoutSize: Flow<app.gagachat.core.model.LayoutSize> =
         context.settingsDataStore.data.map { prefs ->
             app.gagachat.core.model.LayoutSize.entries.firstOrNull { it.name == prefs[layoutSizeKey] }
@@ -348,6 +359,9 @@ class SettingsPreferences @Inject constructor(
 
     suspend fun setAppLockHideRecents(value: Boolean) =
         context.settingsDataStore.edit { it[appLockHideRecentsKey] = value }
+
+    suspend fun setScreenshotProtection(value: Boolean) =
+        context.settingsDataStore.edit { it[screenshotProtectionKey] = value }
 
     suspend fun setTextScale(value: TextScale) =
         context.settingsDataStore.edit { it[textScaleKey] = value.name }

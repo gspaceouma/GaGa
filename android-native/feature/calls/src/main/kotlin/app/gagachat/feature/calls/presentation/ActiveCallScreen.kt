@@ -210,6 +210,32 @@ fun ActiveCallRoute(
         viewModel.endCall()
     }
 
+    // Settings → Calls → Bluetooth behaviour = "Ask each call". Shown once per
+    // call while a headset is connected; answering it routes the audio and
+    // dismisses the prompt.
+    if (state.bluetoothPrompt) {
+        AlertDialog(
+            onDismissRequest = { viewModel.resolveBluetoothPrompt(false) },
+            title = { Text("Use Bluetooth?") },
+            text = {
+                Text(
+                    "A Bluetooth headset is connected. You chose to be asked before " +
+                        "each call uses it.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.resolveBluetoothPrompt(true) }) {
+                    Text("Use Bluetooth")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.resolveBluetoothPrompt(false) }) {
+                    Text("Use phone")
+                }
+            },
+        )
+    }
+
     val error = state.error
     when {
         permissionDenied -> GagaErrorState(

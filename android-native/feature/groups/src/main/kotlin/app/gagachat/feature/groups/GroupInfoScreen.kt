@@ -77,6 +77,7 @@ fun GroupInfoScreen(
     onBack: () -> Unit,
     onOpenConversation: (String) -> Unit,
     onOpenEvents: (String) -> Unit = {},
+    onOpenNotificationSettings: (String) -> Unit = {},
     viewModel: GroupInfoViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -171,6 +172,9 @@ fun GroupInfoScreen(
                         announcementsOnly = group.announcementsOnly,
                         announcementsEnabled = access.canManageMembers && !action.isBusy,
                         onAnnouncementsChange = viewModel::setAnnouncements,
+                        onOpenNotificationSettings = {
+                            onOpenNotificationSettings(conversation?.id ?: group.id)
+                        },
                     )
                     GagaSectionHeader("Members (${group.memberCount})")
                     OutlinedTextField(

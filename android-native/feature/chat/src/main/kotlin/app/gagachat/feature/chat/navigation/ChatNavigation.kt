@@ -6,15 +6,18 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import app.gagachat.feature.chat.presentation.ChatInfoRoute
+import app.gagachat.feature.chat.presentation.ChatNotificationSettingsScreen
 import app.gagachat.feature.chat.presentation.ChatRoute
 
 object ChatRoutes {
     const val ARG_CONVERSATION_ID = "conversationId"
     const val CHAT = "chat/{$ARG_CONVERSATION_ID}"
     const val CHAT_INFO = "chat_info/{$ARG_CONVERSATION_ID}"
+    const val CHAT_NOTIFICATIONS = "chat_notifications/{$ARG_CONVERSATION_ID}"
 
     fun chat(conversationId: String): String = "chat/$conversationId"
     fun chatInfo(conversationId: String): String = "chat_info/$conversationId"
+    fun chatNotifications(conversationId: String): String = "chat_notifications/$conversationId"
 }
 
 fun NavGraphBuilder.chatScreen(
@@ -60,6 +63,19 @@ fun NavGraphBuilder.chatInfoScreen(
             onOpenProfile = onOpenProfile,
             onSendMoney = onSendMoney,
             onOpenGroupInfo = onOpenGroupInfo,
+            onOpenNotificationSettings = { conversationId ->
+                navController.navigate(ChatRoutes.chatNotifications(conversationId))
+            },
         )
+    }
+}
+
+/** Per-chat sound, vibration, preview, timed mute and mentions-only controls. */
+fun NavGraphBuilder.chatNotificationSettingsScreen(navController: NavController) {
+    composable(
+        route = ChatRoutes.CHAT_NOTIFICATIONS,
+        arguments = listOf(navArgument(ChatRoutes.ARG_CONVERSATION_ID) { type = NavType.StringType }),
+    ) {
+        ChatNotificationSettingsScreen(onBack = { navController.popBackStack() })
     }
 }

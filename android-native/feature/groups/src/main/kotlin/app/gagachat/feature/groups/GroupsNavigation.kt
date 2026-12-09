@@ -28,6 +28,7 @@ object GroupsRoutes {
 fun NavGraphBuilder.groupsGraph(
     navController: NavController,
     onOpenConversation: (String) -> Unit,
+    onOpenNotificationSettings: (String) -> Unit = {},
 ) {
     composable(GroupsRoutes.GROUPS) {
         GroupsScreen(
@@ -53,6 +54,7 @@ fun NavGraphBuilder.groupsGraph(
         GroupInfoScreen(
             onOpenConversation = onOpenConversation,
             onOpenEvents = { groupId -> navController.navigate(GroupsRoutes.events(groupId)) },
+            onOpenNotificationSettings = onOpenNotificationSettings,
             onLeft = { navController.popBackStack() },
             onBack = { navController.popBackStack() },
         )
