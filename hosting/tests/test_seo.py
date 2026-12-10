@@ -12,8 +12,10 @@ import json
 import re
 import unittest
 import xml.etree.ElementTree as ET
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 BASE = Path(__file__).resolve().parents[1]
 PUBLIC = BASE / "public"
@@ -72,6 +74,20 @@ class HeadParser(HTMLParser):
             self.title.append(data)
         if self.in_json_ld:
             self.json_ld += data
+
+
+class DocumentParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.ids: list[str] = []
+        self.anchor_hrefs: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        a = dict(attrs)
+        if a.get("id"):
+            self.ids.append(a["id"] or "")
+        if tag == "a" and a.get("href"):
+            self.anchor_hrefs.append(a["href"] or "")
 
 
 def read_head(name: str) -> HeadParser:
@@ -137,6 +153,39 @@ class SeoSourceChecks(unittest.TestCase):
                     len([m for m in head.meta if m.get("name") == "description"]), 1,
                 )
 
+    def test_internal_fragments_resolve_and_page_ids_are_unique(self) -> None:
+        pages: dict[str, DocumentParser] = {}
+        for path in PUBLIC.glob("*.html"):
+            parser = DocumentParser()
+            parser.feed(path.read_text(encoding="utf-8"))
+            pages[path.name] = parser
+
+        for name, parser in pages.items():
+            with self.subTest(page=name):
+                duplicates = [item for item, count in Counter(parser.ids).items()
+                              if count > 1]
+                self.assertEqual(duplicates, [], "duplicate HTML id")
+                for href in parser.anchor_hrefs:
+                    link = urlsplit(href)
+                    if link.scheme or link.netloc or not link.fragment:
+                        continue
+                    if not link.path:
+                        target = PUBLIC / name
+                    elif link.path == "/":
+                        target = PUBLIC / "index.html"
+                    else:
+                        relative = link.path.lstrip("/") if link.path.startswith("/") else link.path
+                        target = PUBLIC / relative
+                        if not target.suffix:
+                            target = target.with_suffix(".html")
+                    if target.suffix.lower() not in {".html", ".htm"}:
+                        continue
+                    self.assertTrue(target.is_file(), f"{href} points to a missing page")
+                    target_parser = pages.get(target.name)
+                    self.assertIsNotNone(target_parser, f"{target.name} was not parsed")
+                    self.assertIn(unquote(link.fragment), target_parser.ids,
+                                  f"{href} points to a missing id")
+
     def test_sitemap_contains_only_canonical_public_pages(self) -> None:
         tree = ET.parse(PUBLIC / "sitemap.xml")
         ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
@@ -179,13 +228,16 @@ class SeoSourceChecks(unittest.TestCase):
         self.assertNotIn("1,250 coins", html)
         self.assertIn('id="groups"', html)
 
-    def test_homepage_and_download_versions_are_consistent(self) -> None:
-        home = read_head("index.html")
-        download = read_head("download.html")
-        home_app = app_node(home)
-        download_app = app_node(download)
-        self.assertEqual(home_app["softwareVersion"], download_app["softwareVersion"])
-        self.assertEqual(download_app["applicationCategory"], "CommunicationApplication")
+    def test_public_application_versions_match_android_manifest(self) -> None:
+        manifest = json.loads((PUBLIC / "app-updates/android.json").read_text(
+            encoding="utf-8"))
+        expected_version = manifest["latestVersionName"]
+        for name in PUBLIC_PAGES:
+            with self.subTest(page=name):
+                app = app_node(read_head(name))
+                self.assertEqual(app["softwareVersion"], expected_version)
+        self.assertEqual(app_node(read_head("download.html"))["applicationCategory"],
+                         "CommunicationApplication")
 
     def test_download_metadata_uses_messaging_and_calling_positioning(self) -> None:
         html = (PUBLIC / "download.html").read_text(encoding="utf-8")
