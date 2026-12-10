@@ -3,16 +3,15 @@ Verified using v1 scheme (JAR signing): false
 Verified using v2 scheme (APK Signature Scheme v2): true
 Verified using v3 scheme (APK Signature Scheme v3): true
 Verified using v3.1 scheme (APK Signature Scheme v3.1): false
-Verified using v3.2 scheme (APK Signature Scheme v3.2): false
 Verified using v4 scheme (APK Signature Scheme v4): false
 Verified for SourceStamp: false
 Number of signers: 1
-V3.0 Signer: certificate DN: CN=GaGa Chat, OU=Mobile, O=GaGa, L=Khartoum, C=SD
-V3.0 Signer: certificate SHA-256 digest: c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91
-V3.0 Signer: certificate SHA-1 digest: 306feb31ad3da8f8dcb10ed148441a87c1ac7c7b
-V3.0 Signer: certificate MD5 digest: 4bc5e90f6ebbbc16f2817424b0bd26cc
-V3.0 Signer: key algorithm: RSA
-V3.0 Signer: key size (bits): 4096
-V3.0 Signer: public key SHA-256 digest: bec1910bf9f8c093b1c2041fd8bd38722d9ac26ca37fc21d294ccfdb6f12719a
-V3.0 Signer: public key SHA-1 digest: 95b3c1f9d456785b0a27f0ca661f0fc07e616572
-V3.0 Signer: public key MD5 digest: a0c17ba863648155efce572cb7c1d35d
+Signer #1 certificate DN: CN=GaGa Chat, OU=Mobile, O=GaGa, L=Khartoum, C=SD
+Signer #1 certificate SHA-256 digest: c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91
+Signer #1 certificate SHA-1 digest: 306feb31ad3da8f8dcb10ed148441a87c1ac7c7b
+Signer #1 certificate MD5 digest: 4bc5e90f6ebbbc16f2817424b0bd26cc
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 4096
+Signer #1 public key SHA-256 digest: bec1910bf9f8c093b1c2041fd8bd38722d9ac26ca37fc21d294ccfdb6f12719a
+Signer #1 public key SHA-1 digest: 95b3c1f9d456785b0a27f0ca661f0fc07e616572
+Signer #1 public key MD5 digest: a0c17ba863648155efce572cb7c1d35d
