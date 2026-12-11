@@ -4,38 +4,49 @@ All notable changes to the GaGa Chat native Android app are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.11.0] — versionCode 91
+## [2.11.1] — versionCode 92
 
-**Play distribution release. No database migration, no schema change, and the
-signing identity is unchanged, so every 2.10.0 install upgrades in place. The
-headline is that this is the first build shipped as an Android App Bundle
-(AAB) for Google Play alongside the direct-download APK.**
+**Release candidate — not yet published.** Keeps the 2.11.0 production design,
+colors, navigation and visual language unchanged. This candidate carries the
+verified integration work from PR #32 and increments the Android version code
+so existing installs can receive it as an in-place update when the matching
+signed release is published through their original distribution channel.
 
 ### Added
-- **On-demand sync from Settings.** "Retry synchronization" under
-  *Multi-Device & Sync* was a `ComingSoonRow`. It is now a real action: it
-  enqueues the same `PeriodicSyncWorker` the 15-minute safety net uses, as a
-  one-shot job under its own unique work name (`gaga_manual_sync`) with
-  `ExistingWorkPolicy.REPLACE`. The separate name matters — the periodic job
-  uses `KEEP`, so re-enqueueing under that name while a run was pending would
-  have been a silent no-op and the button would have looked broken. A network
-  constraint is still applied, so tapping while offline defers the run instead
-  of failing it.
-- `OutboxScheduler.retrySync()` in `:core:common`, implemented by
-  `DefaultOutboxScheduler`.
+- Nearby QR/Bluetooth/Wi-Fi Direct pairing foundations with authenticated
+  ephemeral key exchange, encrypted nearby text relay and offline retry.
+- Regional policy enforcement foundations and signed-policy verification
+  scaffolding. Production issuer keys and activation remain release blockers.
+- Expired-media retention queue and service-role-only worker foundations.
+  Physical Storage deletion and trusted scheduling remain unverified.
 
 ### Fixed
-- **`app/google-services.json` is generated, not hand-placed.**
-  `ci/prepare.py` derives it from `ci/backend-public.json` and deliberately
-  omits `oauth_client` entries while the Supabase Google provider is disabled.
-  Dropping a console-downloaded file into `app/` reintroduced three provisioned
-  OAuth client IDs and failed the public-client-config gate. The file is now
-  regenerated from the recorded source of truth.
+- Message retry reconciliation is idempotent for stable client message IDs.
+- Chat media authorization recognizes signed Storage URLs without exposing
+  private bucket objects.
 
-### Notes
-- Google Sign-In remains disabled server-side. The client code path
-  (`GoogleCredentialSignIn` → `signInWithGoogleIdToken`) exists but the provider
-  is off, so the app does not advertise a sign-in it cannot complete.
+### Release gates
+- This is a candidate only. Full production-schema reconciliation, physical
+  nearby-device tests, controlled Storage worker test, regional signing-key
+  provisioning, strict production-release validation and Play Console
+  upload-key acceptance are still required before publication.
+
+## [2.11.0] — versionCode 91
+
+**Production release.** Retry synchronization now queues a fresh durable
+WorkManager sync attempt using its own unique work name and network constraint.
+Firebase `google-services.json` is generated from verified public configuration
+by `ci/prepare.py`, preventing disabled Google Sign-In OAuth client IDs from
+leaking into the build. Settings copy and changelog are aligned with this release.
+The production signing identity remains pinned and unchanged.
+
+### Changed
+- Manual retry synchronization uses a dedicated unique WorkManager job with
+  `REPLACE`, so a tap schedules a fresh attempt rather than being swallowed by
+  an in-flight periodic run.
+- Offline retries defer under a network constraint instead of failing immediately.
+- Release preparation generates Firebase configuration from the verified public
+  configuration rather than relying on a hand-copied file.
 
 ## [2.10.0] — versionCode 90
 

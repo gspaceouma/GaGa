@@ -1,7 +1,7 @@
 {
   "name": "GaGa Chat",
   "short_name": "GaGa",
-  "description": "Private Android messaging, group chats, voice and video calls, and media sharing.",
+  "description": "Private messaging, group chats, voice and video calls, and secure media sharing.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
