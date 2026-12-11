@@ -164,9 +164,9 @@ class AppUpdateVersionTest {
 
     // ---- Browser destination allow-list ----
 
-    @Test fun githubReleasesPageIsAnAllowedDestination() {
+    @Test fun officialGaGaChatReleasePageIsAnAllowedDestination() {
         // Regression: the update screen used to accept only play.google.com and
-        // the retired custom domain, so the APK fallback button did nothing at all.
+        // the old web.app host, so the APK fallback button did nothing at all.
         assertTrue(AppUpdateRepository.isAllowedDestination("https://github.com/gspaceouma/GaGa-Chat/releases/latest"))
         assertTrue(
             AppUpdateRepository.isAllowedDestination(
@@ -196,9 +196,8 @@ class AppUpdateVersionTest {
         assertTrue(AppUpdateRepository.isAllowedDestination("https://oumaga-chat-app.web.app/download"))
     }
 
-    @Test fun retiredCustomDomainIsNoLongerAnAllowedDestination() {
-        // The custom domain was removed from the product; nothing may hand a
-        // browser to it again, even if an old manifest still names it.
+    @Test fun officialDomainIsAllowedAndUnconfiguredWwwHostIsRejected() {
+        // The apex domain is official; the unconfigured www alias must not be trusted.
         assertTrue(AppUpdateRepository.isAllowedDestination("https://gagachat.app/download"))
         assertFalse(AppUpdateRepository.isAllowedDestination("https://www.gagachat.app/download.html"))
     }
@@ -218,7 +217,7 @@ class AppUpdateVersionTest {
         assertTrue(AppUpdateDownloader.isAllowedHost("oumagachat.web.app"))
     }
 
-    @Test fun retiredCustomDomainIsNoLongerAnAllowedHost() {
+    @Test fun officialDomainIsAllowedAsDownloadHost() {
         assertTrue(AppUpdateDownloader.isAllowedHost("gagachat.app"))
         assertFalse(AppUpdateDownloader.isAllowedHost("www.gagachat.app"))
     }
