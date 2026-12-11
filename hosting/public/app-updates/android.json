@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
   "packageName": "gagachat.app",
-  "latestVersionCode": 95,
-  "latestVersionName": "2.15.0",
+  "latestVersionCode": 91,
+  "latestVersionName": "2.11.0",
   "minimumSupportedVersionCode": 0,
-  "publishedAt": "2026-12-09T22:52:19+00:00",
-  "releaseNotes": "GaGa 2.15.0 makes every notification and privacy switch honest. Per-chat sound and vibration are now read by the push handler instead of one global channel, mute can expire and can let mentions through, and quiet hours are weekday-aware and cross midnight correctly. System Do Not Disturb is respected, messages group per conversation, and account-wide screenshot protection has a single owner so leaving one screen no longer clears it. Bluetooth call routing is a real setting with always, never and ask-each-call. Settings that are not wired to a runtime consumer now say \"Coming soon\" instead of pretending to work. No database migration and no signing change, so every 2.14.0 install upgrades in place.",
+  "publishedAt": "2026-12-08T19:30:31+00:00",
+  "releaseNotes": "GaGa Chat 2.11.0 is the current production-signed Android release. It improves retry synchronization and preserves the established production signing identity. Package gagachat.app; APK Signature Scheme v2 and v3 verified.",
   "channels": {
     "apk": {
-      "versionCode": 95,
-      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.15.0-build95/GaGa-2.15.0-release.apk",
-      "sha256": "37e7efec76abbcab09580e4e799bec24fb2a7923ad464f4498365548857bc6a3",
+      "versionCode": 91,
+      "url": "https://github.com/gspaceouma/GaGa-Chat/releases/download/android-2.11.0-build91/GaGa-2.11.0-release.apk",
+      "sha256": "9b4bad4e36263efbd202a534a56d544468576b6bfd70bf836961837e7320758f",
       "signingCertSha256": "c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91",
-      "sizeBytes": 52674563
+      "sizeBytes": 52539788
     },
     "play": {
       "versionCode": 0,
-      "url": "https://oumaga-chat-app.web.app/download"
+      "url": "https://gagachat.app/download"
     }
   }
 }
