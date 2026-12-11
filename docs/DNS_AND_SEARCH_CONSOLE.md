@@ -26,13 +26,14 @@ The `oumaga-chat-app.web.app` hostname remains a compatibility fallback for exis
 - Add a URL-prefix property `https://gagachat.app/` if needed for URL inspection and analytics.
 - Existing HTML verification tokens may belong to the previous `web.app` properties. They do not prove the custom-domain property is verified.
 - Submit `https://gagachat.app/sitemap.xml`.
-- Inspect `https://gagachat.app/`, `https://gagachat.app/download`, and the legal pages.
+- Inspect `https://gagachat.app/`, `https://gagachat.app/download`, `https://gagachat.app/links`, and the legal pages.
 - Request indexing for public canonical pages only. Do not submit private profile, chat, call or app deep-link URLs.
 
 ## Expected public sitemap
 
 - `https://gagachat.app/`
 - `https://gagachat.app/download`
+- `https://gagachat.app/links`
 - `https://gagachat.app/privacy`
 - `https://gagachat.app/terms`
 - `https://gagachat.app/delete-account`
