@@ -133,6 +133,14 @@ class SeoSourceChecks(unittest.TestCase):
                 urls = [link.get("href") for link in head.links
                         if link.get("rel") == "canonical"]
                 self.assertEqual(urls, [SITE + relative])
+                og_urls = [m["content"] for m in head.meta if m.get("property") == "og:url"]
+                self.assertEqual(og_urls, [SITE + relative])
+                self.assertTrue(any(m.get("name") == "twitter:card"
+                                    and m.get("content") == "summary_large_image"
+                                    for m in head.meta))
+                self.assertTrue(any(m.get("property") == "og:image"
+                                    and m.get("content") == SITE + "/assets/og-image.png"
+                                    for m in head.meta))
                 self.assertTrue("".join(head.title).strip())
                 self.assertEqual(
                     len([m for m in head.meta if m.get("name") == "description"]), 1,
