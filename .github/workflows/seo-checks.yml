@@ -5,6 +5,10 @@ on:
     paths:
       - 'hosting/public/**'
       - 'hosting/tests/test_seo.py'
+      - 'hosting/tests/test_download_page.py'
+      - 'firebase.json'
+      - 'hosting/firebase.json'
+      - 'hosting/.firebaserc'
       - '.github/workflows/seo-checks.yml'
   push:
     branches:
@@ -32,4 +36,6 @@ jobs:
           python-version: '3.12'
 
       - name: Run website SEO regression tests
-        run: python3 -m unittest discover -s hosting/tests -p 'test_seo.py' -v
+        run: |
+          python3 -m unittest discover -s hosting/tests -p 'test_seo.py' -v
+          python3 -m unittest discover -s hosting/tests -p 'test_download_page.py' -v
