@@ -4,8 +4,9 @@ import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-NEW_REPOSITORY = "gspaceouma/GaGa"
-LEGACY_REPOSITORY = "omarouma/GaGa"
+NEW_REPOSITORY = "gspaceouma/GaGa-Chat"
+LEGACY_REPOSITORY = "gspaceouma/GaGa"
+OLDER_REPOSITORY = "omarouma/GaGa"
 OLD_REPOSITORY = "omarouma/app"
 sys.path.insert(0, str(ROOT / "hosting"))
 from release_policy import validate_manifest, validate_artifact_url
@@ -78,7 +79,7 @@ class FirebaseReleasePathsTest(unittest.TestCase):
 
     def test_legacy_and_current_github_release_hosts_are_accepted(self):
         version = "2.9.5"
-        for repository in (NEW_REPOSITORY, LEGACY_REPOSITORY):
+        for repository in (NEW_REPOSITORY, LEGACY_REPOSITORY, OLDER_REPOSITORY):
             url = (
                 f"https://github.com/{repository}/releases/download/"
                 f"android-{version}/GaGa-{version}-release.apk"
