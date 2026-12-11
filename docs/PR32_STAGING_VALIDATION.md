@@ -49,3 +49,30 @@ The repository documents 27 unversioned production tables and explicitly require
 - Play Console upload-key acceptance confirmation.
 
 No production database, Firebase configuration, Play release, or main branch was changed.
+
+## Follow-up verification — 2026-12-11
+
+### Production schema inventory (read-only)
+
+A read-only catalog inspection was completed against the live project using the project-linked Supabase connection. The inventory currently reports 77 tables in `public`, 3 in `gaga_private`, and 1 in `nx_private`. This is a live metadata inventory only; it is not a schema dump and contains no production row data. The older 27-table debt register in `docs/SCHEMA_BASELINE.md` still needs reconciliation against the current inventory and the migration-created table set before it can be called complete.
+
+The production `messages` table currently has no `expires_at` column in its live catalog. PR #32's first migration adds it with `ADD COLUMN IF NOT EXISTS`; therefore the retention migration depends on applying the first migration before the queue migration. This ordering is preserved by the timestamped filenames. The production `chat-media` and `voice-messages` buckets both exist and are private. No retention cleanup cron job is currently registered in production; the PR migration schedules the cleanup RPC only when `cron.job` exists. None of these production settings were changed.
+
+### Staging worker deployment
+
+- Deployed `gaga-storage-retention` to the isolated staging project as Edge Function version 1.
+- Gateway JWT verification is enabled (`verify_jwt=true`).
+- Deployment status is ACTIVE.
+- No production deployment was made.
+- The function has not yet been invoked with a service-role JWT, and no physical Storage object deletion has been executed. A trusted scheduler and a controlled end-to-end object deletion test remain required.
+
+### Remaining staging and release gates
+
+- Staging still contains a narrow core-chat fixture, not the complete production schema. Its advisor reports seven RLS-enabled tables without table policies; these are expected in the isolated fixture/private-schema design but also confirm that it must not be treated as full application staging. The fixture's public core tables have broad SQL grants constrained by RLS; they are not a substitute for production's detailed policy set.
+- The live schema baseline must be captured through an authenticated Supabase CLI schema dump and reconciled with all migration-created objects. The connector's catalog inventory is insufficient to reproduce all constraints, policies, indexes, grants, triggers, and function bodies safely.
+- Regional policy signing is still not deployable: no private signing key has been provisioned, no public key is pinned in the production Android build, and the database's `signature_verified` field is not cryptographic proof. Do not activate policies.
+- Nearby transfer remains text-only. Photo/document/voice/call relay and physical-device BLE/Wi-Fi Direct/QR lifecycle testing remain outstanding.
+- Android build and emulator visual CI runs for the latest observed commit were cancelled; only the privacy workflow completed successfully. A successful current-head Android build and visual regression run are still required.
+- No Play Console upload-key acceptance or physical-device validation was performed.
+
+**Status:** staging SQL contract tests passed; staging retention function deployed but not end-to-end exercised; current-head release validation is incomplete. PR remains draft/open/unmerged. Production database, Firebase, main branch, and Play release remain unchanged.
