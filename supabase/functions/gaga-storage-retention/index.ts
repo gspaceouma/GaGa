@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { storageObject } from "./storage_object.ts";
 
 type QueueRow = {
   id: string;
@@ -14,29 +15,6 @@ function jwtRole(token: string): string | null {
     const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
     const claims = JSON.parse(new TextDecoder().decode(bytes));
     return typeof claims.role === "string" ? claims.role : null;
-  } catch {
-    return null;
-  }
-}
-
-function storageObject(url: string, expectedOrigin: string): { bucket: string; path: string } | null {
-  try {
-    const parsed = new URL(url);
-    // Never let a queued URL select an object from an arbitrary host. The worker
-    // may delete only objects belonging to this exact Supabase project.
-    if (parsed.origin !== expectedOrigin || parsed.username || parsed.password) return null;
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    const objectIndex = parts.indexOf("object");
-    if (objectIndex < 0 || objectIndex + 2 >= parts.length) return null;
-    const mode = parts[objectIndex + 1];
-    const bucket = parts[objectIndex + 2];
-    const pathParts = parts.slice(objectIndex + 3);
-    if (!["public", "sign", "authenticated"].includes(mode)) return null;
-    if (!["chat-media", "voice-messages"].includes(bucket) || pathParts.length === 0) return null;
-    return {
-      bucket,
-      path: pathParts.map((part) => decodeURIComponent(part)).join("/"),
-    };
   } catch {
     return null;
   }
