@@ -7,10 +7,7 @@ import org.junit.Test
 import java.util.UUID
 
 class NearbyMediaTransferProtocolTest {
-    private fun envelope(
-        mime: String = "image/jpeg",
-        type: String = "IMAGE",
-    ) = NearbyMediaTransferEnvelope(
+    private fun envelope(type: String = "IMAGE") = NearbyMediaTransferEnvelope(
         transferId = UUID.randomUUID().toString(),
         clientMessageId = "client-message-123",
         conversationId = "conversation-456",
@@ -34,7 +31,8 @@ class NearbyMediaTransferProtocolTest {
         val encoded = NearbyMediaTransferCodec.encode(envelope())
         val oversized = ByteArray(NearbyMediaTransferCodec.MAX_ENVELOPE_BYTES + 1)
         assertFalse(runCatching { NearbyMediaTransferCodec.decode(oversized) }.isSuccess)
-        val unsupported = encoded.toString(Charsets.UTF_8).replace("\"protocolVersion\":1", "\"protocolVersion\":2")
+        val unsupported = encoded.toString(Charsets.UTF_8)
+            .replace("\"protocolVersion\":1", "\"protocolVersion\":2")
         assertFalse(runCatching {
             NearbyMediaTransferCodec.decode(unsupported.toByteArray(Charsets.UTF_8))
         }.isSuccess)
@@ -42,7 +40,7 @@ class NearbyMediaTransferProtocolTest {
 
     @Test
     fun metadataRejectsUnsupportedMessageType() {
-        assertFalse(runCatching { envelope(type = "CALL").also { NearbyMediaTransferCodec.encode(it) } }.isSuccess)
+        assertFalse(runCatching { NearbyMediaTransferCodec.encode(envelope(type = "CALL")) }.isSuccess)
     }
 
     @Test
