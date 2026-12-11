@@ -2,7 +2,7 @@
 import re
 from urllib.parse import urlparse
 
-REPOSITORIES = {"gspaceouma/GaGa", "omarouma/GaGa"}
+REPOSITORIES = {"gspaceouma/GaGa", "omarouma/GaGa", "gspaceouma/GaGa-Chat"}
 RELEASE_HOST = "fcjgbbmfqdkucfpqjxae.supabase.co"
 
 
