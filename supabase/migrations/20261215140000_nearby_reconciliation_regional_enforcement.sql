@@ -218,26 +218,25 @@ drop trigger if exists trg_messages_regional_retention on public.messages;
 create trigger trg_messages_regional_retention before insert on public.messages
   for each row execute function gaga_private.apply_regional_message_retention();
 
-create or replace function public.cleanup_disappearing_messages()
-returns integer language plpgsql security definer set search_path='' as $$
+-- Keep the deployment-owned cleanup_disappearing_messages() untouched.
+-- This dedicated worker handles only the new absolute expires_at deadline.
+create or replace function public.gaga_cleanup_expired_messages()
+returns integer language plpgsql security definer set search_path='' as $
 declare n integer;
 begin
   update public.messages set destroyed=true,content='',media_url=null,media_urls='{}',
     poll_data=null,transfer_data=null,contact_card=null,updated_at=now()
-  where destroyed=false and (
-    (disappearing_timer>0 and read_at is not null and read_at+make_interval(secs=>disappearing_timer)<now())
-    or (expires_at is not null and expires_at<=now())
-  );
+  where coalesce(destroyed,false)=false and expires_at is not null and expires_at<=now();
   get diagnostics n=row_count; return n;
-end; $$;
-revoke all on function public.cleanup_disappearing_messages() from public,anon,authenticated;
-grant execute on function public.cleanup_disappearing_messages() to service_role;
-do $$ begin
-  if not exists (select 1 from cron.job where jobname='gaga_cleanup_disappearing_messages') then
-    perform cron.schedule('gaga_cleanup_disappearing_messages','*/5 * * * *',
-      'select public.cleanup_disappearing_messages();');
+end; $;
+revoke all on function public.gaga_cleanup_expired_messages() from public,anon,authenticated;
+grant execute on function public.gaga_cleanup_expired_messages() to service_role;
+do $ begin
+  if not exists (select 1 from cron.job where jobname='gaga_cleanup_expired_messages') then
+    perform cron.schedule('gaga_cleanup_expired_messages','*/5 * * * *',
+      'select public.gaga_cleanup_expired_messages();');
   end if;
-end $$;
+end $;
 
 -- Chat-media object reads also validate the policy of every chat participant.
 create or replace function gaga_private.can_read_chat_media(p_bucket text,p_name text)
