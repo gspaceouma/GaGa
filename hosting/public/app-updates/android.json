@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "packageName": "gagachat.app",
-  "latestVersionCode": 90,
-  "latestVersionName": "2.10.0",
+  "latestVersionCode": 91,
+  "latestVersionName": "2.11.0",
   "minimumSupportedVersionCode": 0,
   "publishedAt": "2026-12-08T18:28:23+00:00",
-  "releaseNotes": "GaGa 2.10.0 moves the whole product onto Firebase Hosting. The retired gagachat.app domain is gone from the website, from shared profile links and QR payloads, from the App Links host, from the auth redirect and from the edge-function allow-lists, so every link the app produces resolves on the one origin it trusts. The dead Google Play listing is retired as well: the in-app updater, the Settings rows and the update manifest now open the official download page instead of a 404. Signed with the same production key as 2.9.1 through 2.9.6, so it upgrades in place.",
+  "releaseNotes": "GaGa 2.11.0 production release: Retry synchronization now queues a fresh durable WorkManager sync attempt with network constraints. Firebase google-services.json is generated from verified public configuration, preventing disabled Google Sign-In OAuth client IDs from leaking into the build. Settings copy and changelog refreshed.",
   "channels": {
     "apk": {
-      "versionCode": 90,
-      "url": "https://github.com/gspaceouma/GaGa/releases/download/android-2.10.0/GaGa-2.10.0-release.apk",
-      "sha256": "7a0a6d2bd382a079ee2411f602d70d306397155fc7a31ef6801af9f8eaa5512b",
+      "versionCode": 91,
+      "url": "https://github.com/gspaceouma/GaGa-Chat/releases/download/android-2.11.0-build91/GaGa-2.11.0-release.apk",
+      "sha256": "9b4bad4e36263efbd202a534a56d544468576b6bfd70bf836961837e7320758f",
       "signingCertSha256": "c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91",
-      "sizeBytes": 52557279
+      "sizeBytes": 52539788
     },
     "play": {
       "versionCode": 0,
