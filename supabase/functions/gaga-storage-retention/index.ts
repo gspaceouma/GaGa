@@ -19,9 +19,12 @@ function jwtRole(token: string): string | null {
   }
 }
 
-function storageObject(url: string): { bucket: string; path: string } | null {
+function storageObject(url: string, expectedOrigin: string): { bucket: string; path: string } | null {
   try {
     const parsed = new URL(url);
+    // Never let a queued URL select an object from an arbitrary host. The worker
+    // may delete only objects belonging to this exact Supabase project.
+    if (parsed.origin !== expectedOrigin || parsed.username || parsed.password) return null;
     const parts = parsed.pathname.split("/").filter(Boolean);
     const objectIndex = parts.indexOf("object");
     if (objectIndex < 0 || objectIndex + 2 >= parts.length) return null;
@@ -59,6 +62,13 @@ Deno.serve(async (request: Request) => {
     return new Response("Storage retention worker is not configured", { status: 503 });
   }
 
+  let expectedOrigin: string;
+  try {
+    expectedOrigin = new URL(supabaseUrl).origin;
+  } catch {
+    return new Response("Storage retention worker has an invalid project URL", { status: 503 });
+  }
+
   const client = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -76,7 +86,7 @@ Deno.serve(async (request: Request) => {
   const invalid: string[] = [];
 
   for (const row of rows) {
-    const object = storageObject(row.storage_url);
+    const object = storageObject(row.storage_url, expectedOrigin);
     if (!object) {
       invalid.push(row.id);
       continue;
