@@ -352,12 +352,6 @@ begin
 end; $$;
 revoke all on function public.gaga_get_regional_policy() from public,anon;
 grant execute on function public.gaga_get_regional_policy() to authenticated;
-,''),length(p.suffix))=p.suffix
-            or exists(select 1 from unnest(coalesce(m.media_urls,'{}'::text[])) u
-              where right(coalesce(u,''),length(p.suffix))=p.suffix)
-            or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
-    );
-$$;
 
 -- Storage access and push provider are constrained by the same signed policy.
 -- The SELECT guard additionally ties chat-media objects to an authorized conversation
