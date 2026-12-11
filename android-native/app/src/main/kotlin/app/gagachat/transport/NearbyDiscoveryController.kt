@@ -39,12 +39,15 @@ class NearbyDiscoveryController(private val context: Context) {
     private val wifiChannel: WifiP2pManager.Channel? = wifiManager?.initialize(context, context.mainLooper, null)
     private val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
     private val bluetoothAdapter: BluetoothAdapter? get() = bluetoothManager?.adapter
+    @SuppressLint("MissingPermission")
     private val bleScanner: BluetoothLeScanner? get() = bluetoothAdapter?.bluetoothLeScanner
+    @SuppressLint("MissingPermission")
     private val bleAdvertiser: BluetoothLeAdvertiser? get() = bluetoothAdapter?.bluetoothLeAdvertiser
     private var activeBleScan: ScanCallback? = null
     private var activeBleAdvertisement: AdvertiseCallback? = null
 
     /** BLE advertises only a service UUID; user identity and pairing secrets stay in the QR handshake. */
+    @SuppressLint("MissingPermission")
     fun startBleAdvertising(serviceUuid: UUID, onStarted: () -> Unit, onFailure: (Int) -> Unit) {
         check(hasBluetoothHostPermissions()) { "Bluetooth connect and advertise permissions are required." }
         val adapter = bluetoothAdapter ?: return onFailure(AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR)
