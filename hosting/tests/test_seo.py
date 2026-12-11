@@ -17,7 +17,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 PUBLIC = BASE / "public"
-SITE = "https://oumaga-chat-app.web.app"
+SITE = "https://gagachat.app"
 PUBLIC_PAGES = {
     "index.html": "/",
     "download.html": "/download",
@@ -152,6 +152,36 @@ class SeoSourceChecks(unittest.TestCase):
         for config in (BASE / "firebase.json", BASE.parent / "firebase.json"):
             document = json.loads(config.read_text(encoding="utf-8"))
             self.assertIs(document["hosting"]["cleanUrls"], True)
+
+    def test_official_domain_and_firebase_projects_are_consistent(self) -> None:
+        root_project = json.loads((BASE.parent / ".firebaserc").read_text())
+        nested_project = json.loads((BASE / ".firebaserc").read_text())
+        root_config = json.loads((BASE.parent / "firebase.json").read_text())
+        nested_config = json.loads((BASE / "firebase.json").read_text())
+        self.assertEqual(root_project["projects"]["default"], "oumaga-chat-app")
+        self.assertEqual(nested_project["projects"]["default"], "oumaga-chat-app")
+        self.assertEqual(root_config["hosting"]["site"], "oumaga-chat-app")
+        self.assertEqual(nested_config["hosting"]["site"], "oumaga-chat-app")
+
+    def test_update_registry_points_to_verified_production_release(self) -> None:
+        manifest = json.loads((PUBLIC / "app-updates/android.json").read_text())
+        self.assertEqual(manifest["packageName"], "gagachat.app")
+        self.assertEqual(manifest["latestVersionName"], "2.11.0")
+        self.assertEqual(manifest["latestVersionCode"], 91)
+        apk = manifest["channels"]["apk"]
+        self.assertEqual(apk["versionCode"], 91)
+        self.assertIn("gspaceouma/GaGa-Chat/releases/download/android-2.11.0-build91/", apk["url"])
+        self.assertEqual(apk["sha256"], "9b4bad4e36263efbd202a534a56d544468576b6bfd70bf836961837e7320758f")
+        self.assertEqual(apk["signingCertSha256"], "c8c02d08fb92a228eabd06c7a08651a0119e696ed50d97a4f914a709f84a1d91")
+        self.assertEqual(apk["sizeBytes"], 52539788)
+        self.assertEqual(manifest["channels"]["play"]["versionCode"], 0)
+        self.assertEqual(manifest["channels"]["play"]["url"], SITE + "/download")
+
+    def test_retired_214_and_215_releases_are_not_advertised(self) -> None:
+        for name in ("index.html", "download.html", "app-updates/android.json"):
+            content = (PUBLIC / name).read_text(encoding="utf-8")
+            self.assertNotIn("2.14.0", content)
+            self.assertNotIn("2.15.0", content)
 
     def test_homepage_application_json_ld_has_no_fake_rating(self) -> None:
         head = read_head("index.html")
