@@ -39,9 +39,9 @@ class NearbyDiscoveryController(private val context: Context) {
     private val wifiChannel: WifiP2pManager.Channel? = wifiManager?.initialize(context, context.mainLooper, null)
     private val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
     private val bluetoothAdapter: BluetoothAdapter? get() = bluetoothManager?.adapter
-    @SuppressLint("MissingPermission")
+    @get:SuppressLint("MissingPermission")
     private val bleScanner: BluetoothLeScanner? get() = bluetoothAdapter?.bluetoothLeScanner
-    @SuppressLint("MissingPermission")
+    @get:SuppressLint("MissingPermission")
     private val bleAdvertiser: BluetoothLeAdvertiser? get() = bluetoothAdapter?.bluetoothLeAdvertiser
     private var activeBleScan: ScanCallback? = null
     private var activeBleAdvertisement: AdvertiseCallback? = null
