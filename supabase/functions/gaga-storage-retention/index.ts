@@ -106,15 +106,8 @@ Deno.serve(async (request: Request) => {
       for (const [, ids] of chunk) {
         if (removeError) {
           failedObjects++;
-          await client.schema("gaga_private")
-            .from("expired_media_object_queue")
-            .update({
-              attempts: client.rpc ? undefined : undefined,
-              last_error: String(removeError.message).slice(0, 500),
-            })
-            .in("id", ids);
-          // Increment attempts separately to avoid relying on a client-side
-          // arithmetic expression unsupported by PostgREST updates.
+          // Increment attempts using the current persisted value; PostgREST
+          // does not support an atomic arithmetic expression in update payloads.
           const { data: current } = await client.schema("gaga_private")
             .from("expired_media_object_queue")
             .select("id,attempts")
