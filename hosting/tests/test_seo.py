@@ -17,7 +17,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 PUBLIC = BASE / "public"
-SITE = "https://oumaga-chat-app.web.app"
+SITE = "https://gagachat.app"
 PUBLIC_PAGES = {
     "index.html": "/",
     "download.html": "/download",
