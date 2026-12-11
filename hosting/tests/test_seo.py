@@ -242,6 +242,10 @@ class SeoSourceChecks(unittest.TestCase):
                 )
                 self.assertIn("https://github.com/gspaceouma/GaGa-Chat",
                               organization.get("sameAs", []))
+                self.assertEqual(organization.get("alternateName"), "GaGa")
+                self.assertEqual(app.get("alternateName"), "GaGa Messenger")
+                self.assertIn(SITE + "/assets/logo-512.png",
+                              json.dumps(organization.get("logo", {})))
 
     def test_download_page_matches_verified_production_manifest(self) -> None:
         manifest = json.loads(
