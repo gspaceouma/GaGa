@@ -43,4 +43,32 @@ class TransportFallbackPolicyTest {
         assertEquals(TransportPath.UNAVAILABLE, result.path)
         assertTrue(result.requiresUserAction)
     }
+    @Test fun veryPoorValidatedInternetYieldsToAuthenticatedNearbyTransport() {
+        val result = TransportFallbackPolicy.choose(
+            TransportAvailability(
+                internetValidated = true,
+                wifiDirectSupported = true,
+                bluetoothEnabled = true,
+                pairedNearbyPeerAvailable = true,
+                internetUsableForRealtime = false,
+            ),
+        )
+        assertEquals(TransportPath.WIFI_DIRECT, result.path)
+        assertTrue(result.requiresUserAction)
+    }
+
+    @Test fun validatedButVeryPoorInternetDoesNotTriggerSimAutomatically() {
+        val result = TransportFallbackPolicy.choose(
+            TransportAvailability(
+                internetValidated = true,
+                wifiDirectSupported = false,
+                bluetoothEnabled = false,
+                pairedNearbyPeerAvailable = false,
+                internetUsableForRealtime = false,
+            ),
+        )
+        assertEquals(TransportPath.UNAVAILABLE, result.path)
+        assertTrue(result.requiresUserAction)
+    }
+
 }
