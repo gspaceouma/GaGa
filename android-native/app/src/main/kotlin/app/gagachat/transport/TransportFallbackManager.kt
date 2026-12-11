@@ -22,12 +22,13 @@ class TransportFallbackManager @Inject constructor(
     private val globalConnectivityManager: GlobalConnectivityManager,
 ) {
     fun availability(pairedNearbyPeerAvailable: Boolean = false): TransportAvailability {
-        val validatedInternet = globalConnectivityManager.readSnapshot().validatedInternet
+        val network = globalConnectivityManager.readSnapshot()
 
         val wifiP2p = context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
         val bluetooth = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         return TransportAvailability(
-            internetValidated = validatedInternet,
+            internetValidated = network.validatedInternet,
+            internetUsableForRealtime = network.usableForRealtime,
             wifiDirectSupported = wifiP2p != null,
             bluetoothEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
