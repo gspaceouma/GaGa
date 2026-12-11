@@ -265,6 +265,7 @@ class SeoSourceChecks(unittest.TestCase):
         self.assertEqual(manifest["latestVersionName"], "2.11.0")
         self.assertEqual(manifest["latestVersionCode"], 91)
         self.assertEqual(manifest["channels"]["apk"]["versionCode"], 91)
+        self.assertEqual(manifest["channels"]["apk"]["sizeBytes"], 52539788)
         self.assertEqual(
             manifest["channels"]["apk"]["url"],
             "https://github.com/gspaceouma/GaGa-Chat/releases/download/"
@@ -272,6 +273,7 @@ class SeoSourceChecks(unittest.TestCase):
         )
         self.assertIn(manifest["channels"]["apk"]["sha256"], html)
         self.assertIn("Version 2.11.0 (build 91)", html)
+        self.assertIn("52.5 MB", html)
         self.assertEqual(manifest["channels"]["play"]["url"], SITE + "/download")
         sums = (PUBLIC / "downloads" / "releases" / "2.11.0" / "SHA256SUMS.txt").read_text(encoding="utf-8")
         self.assertIn(manifest["channels"]["apk"]["sha256"], sums)
