@@ -76,3 +76,7 @@ The production `messages` table currently has no `expires_at` column in its live
 - No Play Console upload-key acceptance or physical-device validation was performed.
 
 **Status:** staging SQL contract tests passed; staging retention function deployed but not end-to-end exercised; current-head release validation is incomplete. PR remains draft/open/unmerged. Production database, Firebase, main branch, and Play release remain unchanged.
+
+### Retention worker host-boundary hardening — 2026-12-11
+
+A review found that the worker parsed an allowlisted bucket/path but did not require the queued URL's host to belong to the same Supabase project. The worker now validates the URL origin against the configured `SUPABASE_URL` before it will construct a Storage deletion request. Credentials embedded in URLs are rejected. The updated function was redeployed to the isolated staging project as version 2 (ACTIVE, `verify_jwt=true`). This is a defense-in-depth check; it does not replace the still-required controlled object deletion test.
