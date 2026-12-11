@@ -63,13 +63,9 @@ Deno.serve(async (request: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data, error } = await client
-    .schema("gaga_private")
-    .from("expired_media_object_queue")
-    .select("id,storage_url")
-    .is("deleted_at", null)
-    .order("created_at", { ascending: true })
-    .limit(100);
+  const { data, error } = await client.rpc("gaga_expired_media_queue_batch", {
+    p_limit: 100,
+  });
 
   if (error) {
     return Response.json({ error: "queue_read_failed" }, { status: 500 });
@@ -108,21 +104,14 @@ Deno.serve(async (request: Request) => {
           failedObjects++;
           // Increment attempts using the current persisted value; PostgREST
           // does not support an atomic arithmetic expression in update payloads.
-          const { data: current } = await client.schema("gaga_private")
-            .from("expired_media_object_queue")
-            .select("id,attempts")
-            .in("id", ids);
-          for (const item of current ?? []) {
-            await client.schema("gaga_private")
-              .from("expired_media_object_queue")
-              .update({ attempts: Number(item.attempts ?? 0) + 1 })
-              .eq("id", item.id);
-          }
+          await client.rpc("gaga_record_expired_media_failure", {
+            p_ids: ids,
+            p_error: String(removeError.message).slice(0, 500),
+          });
         } else {
-          const { error: markError } = await client.schema("gaga_private")
-            .from("expired_media_object_queue")
-            .update({ deleted_at: new Date().toISOString(), last_error: null })
-            .in("id", ids);
+          const { error: markError } = await client.rpc("gaga_mark_expired_media_deleted", {
+            p_ids: ids,
+          });
           if (markError) failedObjects++;
           else deletedObjects++;
         }
@@ -131,10 +120,10 @@ Deno.serve(async (request: Request) => {
   }
 
   if (invalid.length > 0) {
-    await client.schema("gaga_private")
-      .from("expired_media_object_queue")
-      .update({ attempts: 1, last_error: "Unsupported or malformed Storage URL" })
-      .in("id", invalid);
+    await client.rpc("gaga_record_expired_media_failure", {
+      p_ids: invalid,
+      p_error: "Unsupported or malformed Storage URL",
+    });
     failedObjects += invalid.length;
   }
 
