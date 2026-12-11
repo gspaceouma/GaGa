@@ -2,11 +2,11 @@
 """Live health check for the public surface the app depends on at runtime.
 
 `verify_assetlinks.py` validates the *contents* of the App Links trust file, but
-nothing validated that the host serving it actually exists. That gap is not
-theoretical: the former custom domain spent an unknown amount of time with no
-address record at all (`ANSWER: 0` for both A and CNAME), so App Links
-verification and every Supabase auth email link were broken while CI stayed
-green. That domain has since been removed from the product entirely.
+nothing validated that the host serving it actually exists. A DNS outage in
+early December broke App Links verification and Supabase auth email links while
+CI stayed green. The owner has since confirmed that gagachat.app is restored;
+this read-only probe keeps the official domain, auth callback, update manifest
+and direct APK download under continuous release validation.
 
 This script answers the question "is the surface the app talks to actually
 reachable right now?" It is deliberately read-only and uses only the standard
