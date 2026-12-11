@@ -80,3 +80,11 @@ The production `messages` table currently has no `expires_at` column in its live
 ### Retention worker host-boundary hardening — 2026-12-11
 
 A review found that the worker parsed an allowlisted bucket/path but did not require the queued URL's host to belong to the same Supabase project. The worker now validates the URL origin against the configured `SUPABASE_URL` before it will construct a Storage deletion request. Credentials embedded in URLs are rejected. The updated function was redeployed to the isolated staging project as version 2 (ACTIVE, `verify_jwt=true`). This is a defense-in-depth check; it does not replace the still-required controlled object deletion test.
+
+
+### Retention URL parser isolation and CI tests — 2026-12-11
+
+- Extracted the Storage URL allowlist parser into `storage_object.ts`, imported by the worker.
+- Added Deno tests for accepted public/signed/authenticated URLs; foreign-origin and credential rejection; bucket/mode/path allowlists; malformed URLs; encoded traversal; and control characters.
+- Added a path-filtered GitHub Actions workflow to type-check and run these tests.
+- These tests have been committed but their new CI run has not yet completed. The staging deployment remains version 2 and still contains the prior inline parser; do not treat the new module as deployed until version 3 is deployed and verified.
