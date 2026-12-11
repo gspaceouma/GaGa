@@ -263,6 +263,16 @@ class SeoSourceChecks(unittest.TestCase):
         self.assertIn(manifest["channels"]["apk"]["sha256"], html)
         self.assertIn("Version 2.11.0 (build 91)", html)
         self.assertEqual(manifest["channels"]["play"]["url"], SITE + "/download")
+        sums = (PUBLIC / "downloads" / "releases" / "2.11.0" / "SHA256SUMS.txt").read_text(encoding="utf-8")
+        self.assertIn(manifest["channels"]["apk"]["sha256"], sums)
+        self.assertIn("GaGa-2.11.0-release.apk", sums)
+        for config in (BASE / "firebase.json", BASE.parent / "firebase.json"):
+            document = json.loads(config.read_text(encoding="utf-8"))
+            redirects = {row["source"]: row["destination"]
+                         for row in document["hosting"]["redirects"]}
+            self.assertEqual(redirects["/downloads/SHA256SUMS.txt"],
+                             "/downloads/releases/2.11.0/SHA256SUMS.txt")
+            self.assertIn("android-2.11.0-build91", redirects["/downloads/gaga-latest.apk"])
 
     def test_manifest_and_robots_advertise_only_official_domain(self) -> None:
         robots = (PUBLIC / "robots.txt").read_text(encoding="utf-8")
