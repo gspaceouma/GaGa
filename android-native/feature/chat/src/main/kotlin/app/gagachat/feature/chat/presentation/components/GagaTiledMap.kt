@@ -83,7 +83,7 @@ private const val TILE_DP = 256
 
 /** Tile top-left position relative to the viewport centre, in dp. */
 internal fun mapTileOffsetDp(tileIndex: Int, centerCoordinate: Double): Double =
-    (tileIndex - centerCoordinate) * TILE_DP - TILE_DP / 2.0
+    (tileIndex - centerCoordinate) * TILE_DP
 
 /**
  * Zoom range. The floor keeps the whole world in view without the projection
