@@ -31,7 +31,7 @@ This document maps the supplied `gaga-2.11-offline-communication` copy-in packag
 4. If HMS is required, supply the Huawei developer app ID, signing certificate fingerprints, SDK configuration and backend provider-registration contract. Otherwise FCM remains the implemented provider.
 5. Enforce ciphertext-only persistence and server-side idempotency in the existing message outbox path; test retry after process death, duplicate delivery, expiry, logout and account switching.
 6. Test QR, Bluetooth, Wi-Fi Direct and offline recovery on physical Android devices across supported API levels. Nearby relay currently covers text, not media, documents, voice or calls.
-7. Validate network snapshots against real metered, captive-portal, weak-signal, VPN, Wi-Fi and cellular transitions. Android bandwidth fields are estimates, not measured throughput.
+7. Validate network snapshots against real metered, captive-portal, weak-signal, VPN, Wi-Fi and cellular transitions. Android bandwidth fields are estimates, not measured throughput. A validated but very-poor link is no longer treated as realtime-usable; an authenticated nearby route can be offered first, while metered-but-usable links remain available for realtime traffic.
 
 ## Security and release boundaries
 
