@@ -10,7 +10,7 @@
 - Firebase Hosting project/site: `oumaga-chat-app`
 - Firebase default hostname remains available as a technical fallback: `oumaga-chat-app.web.app`
 
-The custom domain was reported restored by the site owner on 11 December 2026. This source change makes `gagachat.app` the canonical host in public metadata, sitemap and update manifest. A successful source test is not proof that Firebase currently reports the custom domain as Connected; verify the live Hosting domain status after deployment.
+The custom domain was reported restored by the site owner on 11 December 2026. The source branch now sets `gagachat.app` as the canonical host in page metadata, structured data, sitemap and robots.txt. This does not prove that Firebase currently reports the custom domain as Connected or that the new source has been deployed; verify the live Hosting domain status after deployment.
 
 ## Release truth
 
@@ -23,7 +23,7 @@ The Play channel remains versionCode 0 until an actual Play listing and rollout 
 - One canonical `https://gagachat.app` URL for each indexable public page.
 - Open Graph and X/Twitter cards use the official domain and the GaGa Chat image.
 - Organization, WebSite and SoftwareApplication JSON-LD use the official domain and cross-linked IDs.
-- Organization structured data links to the official source repository.
+- Organization structured data links to the official source repository (`https://github.com/gspaceouma/GaGa-Chat`).
 - SoftwareApplication metadata describes the Android communication app and current production version.
 - No fabricated reviews or aggregate ratings.
 - `robots.txt` references the official sitemap.
