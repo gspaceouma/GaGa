@@ -120,6 +120,14 @@ create table if not exists gaga_private.user_region_assignments (
   assignment_source text not null default 'operator',
   updated_at timestamptz not null default now()
 );
+-- Cover region and block-list lookups used on every message authorization path.
+create index if not exists idx_user_region_assignments_region_code
+  on gaga_private.user_region_assignments(region_code);
+create index if not exists idx_blocked_users_blocker_id
+  on public.blocked_users(blocker_id);
+create index if not exists idx_blocked_users_blocked_id
+  on public.blocked_users(blocked_id);
+
 create table if not exists gaga_private.regional_deployment_registry (
   singleton boolean primary key default true check(singleton),
   deployment_region text not null,
