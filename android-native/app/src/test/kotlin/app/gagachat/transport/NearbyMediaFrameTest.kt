@@ -61,16 +61,20 @@ class NearbyMediaFrameTest {
             "voice.ogg", "audio/ogg", 3L, MessageDigest.getInstance("SHA-256").digest(byteArrayOf(1, 2, 3)),
         )
         val foreignId = UUID.randomUUID().toString()
-        val frame = NearbyMediaFrame.encodeChunk(
+        val foreignFrame = NearbyMediaFrame.encodeChunk(
             NearbyMediaFrame.MediaChunk(foreignId, 0, byteArrayOf(1, 2, 3)), 1,
         )
         assertThrows(IllegalArgumentException::class.java) {
-            NearbyMediaFrame.decodeChunk(frame, manifest)
+            NearbyMediaFrame.decodeChunk(foreignFrame, manifest)
         }
+
+        // The encoder knows the chunk index/count, but only the receiver's
+        // manifest knows the exact expected length of the final chunk.
+        val shortFinalFrame = NearbyMediaFrame.encodeChunk(
+            NearbyMediaFrame.MediaChunk(manifest.transferId, 0, byteArrayOf(1, 2)), 1,
+        )
         assertThrows(IllegalArgumentException::class.java) {
-            NearbyMediaFrame.encodeChunk(
-                NearbyMediaFrame.MediaChunk(manifest.transferId, 0, byteArrayOf(1, 2)), 1,
-            )
+            NearbyMediaFrame.decodeChunk(shortFinalFrame, manifest)
         }
     }
 
