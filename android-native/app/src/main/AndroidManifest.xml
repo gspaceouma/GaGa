@@ -112,6 +112,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="gagachat.app" />
+            </intent-filter>
+            <!-- Keep fallback-host verification separate so it cannot suppress
+                 the official-domain verification on older Android versions. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="oumaga-chat-app.web.app" />
             </intent-filter>
         </activity>
