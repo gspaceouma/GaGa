@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -79,6 +80,10 @@ internal fun worldCoordinate(x: Double, y: Double, zoom: Int): Pair<Double, Doub
 
 /** One raster tile is 256dp square in the Web Mercator scheme. */
 private const val TILE_DP = 256
+
+/** Tile top-left position relative to the viewport centre, in dp. */
+internal fun mapTileOffsetDp(tileIndex: Int, centerCoordinate: Double): Double =
+    (tileIndex - centerCoordinate) * TILE_DP - TILE_DP / 2.0
 
 /**
  * Zoom range. The floor keeps the whole world in view without the projection
@@ -177,6 +182,7 @@ fun GagaTiledMap(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    transformOrigin = TransformOrigin.Center
                     scaleX = layerScale
                     scaleY = layerScale
                 },
@@ -211,8 +217,8 @@ fun GagaTiledMap(
                             .offset(
                                 // Half a tile back, because offset() places the
                                 // tile's top-left corner, not its centre.
-                                x = visibleWidth / 2 + ((tx - centerX) * TILE_DP).dp,
-                                y = visibleHeight / 2 + ((ty - centerY) * TILE_DP).dp,
+                                x = visibleWidth / 2 + mapTileOffsetDp(tx, centerX).dp,
+                                y = visibleHeight / 2 + mapTileOffsetDp(ty, centerY).dp,
                             )
                             .size(TILE_DP.dp),
                     )
