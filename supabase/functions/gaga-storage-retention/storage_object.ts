@@ -14,7 +14,7 @@ export function storageObject(url: string, expectedOrigin: string): StorageObjec
     if (!["public", "sign", "authenticated"].includes(mode)) return null;
     if (!["chat-media", "voice-messages"].includes(bucket) || pathParts.length === 0) return null;
     const decoded = pathParts.map((part) => decodeURIComponent(part));
-    if (decoded.some((part) => part === "." || part === ".." || /[\\u0000-\\u001f\\u007f]/.test(part))) return null;
+    if (decoded.some((part) => part === "." || part === ".." || /[\x00-\x1F\x7F]/.test(part))) return null;
     return { bucket, path: decoded.join("/") };
   } catch {
     return null;
