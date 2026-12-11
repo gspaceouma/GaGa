@@ -341,8 +341,8 @@ def main(argv: list[str] | None = None) -> int:
         r.name == "app-link-host" for r in report.failed_required
     ):
         print(
-            "\nDegraded: only the App Link host is down. This is the known DNS "
-            "outage; see docs/DNS_OUTAGE_GAGACHAT_APP_2026-12-06.md",
+            "\nDegraded: only the official App Links host is unreachable. See "
+            "docs/DNS_AND_SEARCH_CONSOLE.md",
             file=sys.stderr,
         )
         return 2
