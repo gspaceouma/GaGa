@@ -1,8 +1,6 @@
 package app.gagachat.transport
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.bluetooth.BluetoothManager
 import android.Manifest
 import android.content.pm.PackageManager
@@ -21,13 +19,10 @@ import java.net.Socket
 @Singleton
 class TransportFallbackManager @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val globalConnectivityManager: GlobalConnectivityManager,
 ) {
     fun availability(pairedNearbyPeerAvailable: Boolean = false): TransportAvailability {
-        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = connectivity.activeNetwork
-        val caps = network?.let(connectivity::getNetworkCapabilities)
-        val validatedInternet = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val validatedInternet = globalConnectivityManager.readSnapshot().validatedInternet
 
         val wifiP2p = context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
         val bluetooth = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
