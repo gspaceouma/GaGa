@@ -21,6 +21,7 @@ SITE = "https://gagachat.app"
 PUBLIC_PAGES = {
     "index.html": "/",
     "download.html": "/download",
+    "links.html": "/links",
     "privacy.html": "/privacy",
     "terms.html": "/terms",
     "delete-account.html": "/delete-account",
@@ -186,6 +187,15 @@ class SeoSourceChecks(unittest.TestCase):
         download_app = app_node(download)
         self.assertEqual(home_app["softwareVersion"], download_app["softwareVersion"])
         self.assertEqual(download_app["applicationCategory"], "CommunicationApplication")
+
+    def test_official_links_hub_lists_only_grounded_official_resources(self) -> None:
+        html = (PUBLIC / "links.html").read_text(encoding="utf-8")
+        for url in ("/", "/download", "/privacy", "/terms", "/delete-account",
+                    "https://github.com/gspaceouma/GaGa-Chat"):
+            self.assertIn(url, html)
+        self.assertIn("Official GaGa Chat links", html)
+        self.assertNotIn("play.google.com", html)
+
 
     def test_download_metadata_uses_messaging_and_calling_positioning(self) -> None:
         html = (PUBLIC / "download.html").read_text(encoding="utf-8")
