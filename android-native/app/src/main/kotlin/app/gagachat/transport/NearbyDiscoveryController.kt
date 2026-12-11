@@ -5,6 +5,15 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.BluetoothLeAdvertiser
+import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -14,7 +23,9 @@ import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pDevice
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
+import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
+import java.util.UUID
 
 /** Platform discovery only. A discovered peer is NOT trusted until the app-level pairing handshake succeeds. */
 class NearbyDiscoveryController(private val context: Context) {
@@ -22,6 +33,95 @@ class NearbyDiscoveryController(private val context: Context) {
     private val wifiChannel: WifiP2pManager.Channel? = wifiManager?.initialize(context, context.mainLooper, null)
     private val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
     private val bluetoothAdapter: BluetoothAdapter? get() = bluetoothManager?.adapter
+    private val bleScanner: BluetoothLeScanner? get() = bluetoothAdapter?.bluetoothLeScanner
+    private val bleAdvertiser: BluetoothLeAdvertiser? get() = bluetoothAdapter?.bluetoothLeAdvertiser
+    private var activeBleScan: ScanCallback? = null
+    private var activeBleAdvertisement: AdvertiseCallback? = null
+
+    /** BLE advertises only a service UUID; user identity and pairing secrets stay in the QR handshake. */
+    fun startBleAdvertising(serviceUuid: UUID, onStarted: () -> Unit, onFailure: (Int) -> Unit) {
+        check(hasBluetoothHostPermissions()) { "Bluetooth connect and advertise permissions are required." }
+        val adapter = bluetoothAdapter ?: return onFailure(ADVERTISE_FAILED_INTERNAL_ERROR)
+        if (!adapter.isEnabled) return onFailure(ADVERTISE_FAILED_INTERNAL_ERROR)
+        check(activeBleAdvertisement == null) { "BLE advertising is already active." }
+        val advertiser = bleAdvertiser ?: return onFailure(ADVERTISE_FAILED_FEATURE_UNSUPPORTED)
+        val callback = object : AdvertiseCallback() {
+            override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
+                onStarted()
+            }
+            override fun onStartFailure(errorCode: Int) {
+                activeBleAdvertisement = null
+                onFailure(errorCode)
+            }
+        }
+        activeBleAdvertisement = callback
+        advertiser.startAdvertising(
+            AdvertiseSettings.Builder()
+                .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+                .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM)
+                .setConnectable(true)
+                .setTimeout(0)
+                .build(),
+            AdvertiseData.Builder()
+                .addServiceUuid(ParcelUuid(serviceUuid))
+                .setIncludeDeviceName(false)
+                .build(),
+            callback,
+        )
+    }
+
+    @SuppressLint("MissingPermission")
+    fun stopBleAdvertising() {
+        activeBleAdvertisement?.let { callback ->
+            runCatching { bleAdvertiser?.stopAdvertising(callback) }
+        }
+        activeBleAdvertisement = null
+    }
+
+    /** Finds nearby GaGa-compatible BLE advertisers; discovery alone never authenticates a peer. */
+    @SuppressLint("MissingPermission")
+    fun startBleDiscovery(
+        serviceUuid: UUID,
+        onPeerFound: (BluetoothDevice, ByteArray?) -> Unit,
+        onFailure: (Int) -> Unit,
+    ) {
+        check(hasBluetoothPermissions()) { "Bluetooth scan/connect permissions are required." }
+        val adapter = bluetoothAdapter ?: return onFailure(SCAN_FAILED_INTERNAL_ERROR)
+        if (!adapter.isEnabled) return onFailure(SCAN_FAILED_INTERNAL_ERROR)
+        check(activeBleScan == null) { "BLE discovery is already active." }
+        val scanner = bleScanner ?: return onFailure(SCAN_FAILED_FEATURE_UNSUPPORTED)
+        val parcelUuid = ParcelUuid(serviceUuid)
+        val callback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                onPeerFound(result.device, result.scanRecord?.getServiceData(parcelUuid))
+            }
+            override fun onBatchScanResults(results: MutableList<ScanResult>) {
+                results.forEach { result ->
+                    onPeerFound(result.device, result.scanRecord?.getServiceData(parcelUuid))
+                }
+            }
+            override fun onScanFailed(errorCode: Int) {
+                activeBleScan = null
+                onFailure(errorCode)
+            }
+        }
+        activeBleScan = callback
+        scanner.startScan(
+            listOf(ScanFilter.Builder().setServiceUuid(parcelUuid).build()),
+            ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .build(),
+            callback,
+        )
+    }
+
+    @SuppressLint("MissingPermission")
+    fun stopBleDiscovery() {
+        activeBleScan?.let { callback ->
+            runCatching { bleScanner?.stopScan(callback) }
+        }
+        activeBleScan = null
+    }
 
     fun requiredBluetoothPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
