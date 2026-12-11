@@ -332,7 +332,7 @@ fun LocationMapViewerDialog(
     onDismiss: () -> Unit,
 ) {
     var zoom by remember { mutableIntStateOf(16) }
-    var centerLat by remember(latitude) { mutableDoubleStateOf(latitude) }
+    var centerLat by remember(latitude, longitude) { mutableDoubleStateOf(latitude) }
     var centerLon by remember(longitude) { mutableDoubleStateOf(longitude) }
     AlertDialog(
         onDismissRequest = onDismiss,
