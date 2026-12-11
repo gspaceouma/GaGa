@@ -95,8 +95,6 @@ import app.gagachat.core.model.applyMention
 import app.gagachat.core.ui.component.MessengerQuickCircle
 import app.gagachat.core.ui.theme.GagaDimens
 import app.gagachat.core.ui.theme.MessengerTokens
-import app.gagachat.core.ui.theme.GagaGreen
-import app.gagachat.core.ui.theme.GagaGreenContainer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -581,8 +579,8 @@ private fun AttachOption(
     enabled: Boolean = true,
     badge: String? = null,
 ) {
-    val tileColor = if (enabled) GagaGreenContainer else MaterialTheme.colorScheme.surfaceVariant
-    val iconTint = if (enabled) GagaGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+    val tileColor = if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    val iconTint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
