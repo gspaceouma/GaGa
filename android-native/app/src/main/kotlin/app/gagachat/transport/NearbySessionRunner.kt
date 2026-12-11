@@ -128,6 +128,15 @@ class NearbySessionRunner @Inject constructor(
                     "Allow Bluetooth connect and advertise permissions first."
                 }
                 server = openBluetoothServer()
+                // BLE advertises only the GaGa service UUID. The QR carries
+                // the pairing secret; RFCOMM remains the encrypted data channel.
+                runCatching {
+                    discovery.startBleAdvertising(
+                        NearbyDiscoveryController.GAGA_NEARBY_SERVICE_UUID,
+                        onStarted = {},
+                        onFailure = {},
+                    )
+                }
                 hostAcceptJob = applicationScope.launch {
                     try {
                         withTimeout(120_000L) {
@@ -146,6 +155,7 @@ class NearbySessionRunner @Inject constructor(
                         }
                     } finally {
                         runCatching { server.close() }
+                        discovery.stopBleAdvertising()
                         if (hostServer === server) hostServer = null
                         _pairingQr.value = null
                     }
@@ -252,6 +262,26 @@ class NearbySessionRunner @Inject constructor(
                 )
                 registerDiscoveryReceiver(receiver, discovery.bluetoothIntentFilter())
                 check(discovery.startBluetoothDiscovery()) { "Bluetooth discovery could not start. Check Bluetooth is on." }
+                // BLE discovery is additive; if the device lacks BLE support,
+                // the existing classic Bluetooth inquiry remains usable.
+                runCatching {
+                    discovery.startBleDiscovery(
+                        NearbyDiscoveryController.GAGA_NEARBY_SERVICE_UUID,
+                        onPeerFound = { device, _ ->
+                            runCatching {
+                                val name = device.name?.takeIf { it.isNotBlank() } ?: "GaGa nearby device"
+                                _discoveredPeers.update { old ->
+                                    (old.filterNot { it.id == device.address } + NearbyPeerDevice(
+                                        id = device.address,
+                                        name = name,
+                                        transport = NearbyTransportKind.BLUETOOTH,
+                                    )).sortedBy { it.name.lowercase() }
+                                }
+                            }
+                        },
+                        onFailure = { /* Classic Bluetooth discovery remains available as a fallback. */ },
+                    )
+                }
             }
             NearbyTransportKind.WIFI_DIRECT -> {
                 check(discovery.hasWifiDirectPermissions()) { "Allow Nearby Wi-Fi devices permission first." }
@@ -319,6 +349,7 @@ class NearbySessionRunner @Inject constructor(
 
     override suspend fun stopDiscovery() {
         discovery.stopBluetoothDiscovery()
+        discovery.stopBleDiscovery()
         discoveryReceiver?.let { receiver -> runCatching { context.unregisterReceiver(receiver) } }
         discoveryReceiver = null
         wifiPeers.clear()
@@ -380,6 +411,7 @@ class NearbySessionRunner @Inject constructor(
         // cancellation cannot hang while Bluetooth/Wi-Fi accept is blocked.
         runCatching { hostServer?.close() }
         hostServer = null
+        discovery.stopBleAdvertising()
         hostAcceptJob?.cancelAndJoin()
         hostAcceptJob = null
         _pairingQr.value = null
