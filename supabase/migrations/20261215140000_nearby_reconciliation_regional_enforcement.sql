@@ -287,10 +287,12 @@ returns boolean language sql stable security definer set search_path='' as $$
         cross join path_info p where auth.uid()::text=any(coalesce(c.participants,'{}'::text[]))
           and gaga_private.regional_chat_allowed(m.chat_id,auth.uid())
           and p.path_owner=m.sender_id::text and coalesce(m.destroyed,false)=false
-          and (right(regexp_replace(coalesce(m.media_url,''),'[?#].*
+          and (
+            right(regexp_replace(coalesce(m.media_url,''),'[?#].*$',''),length(p.suffix))=p.suffix
             or exists(select 1 from unnest(coalesce(m.media_urls,'{}'::text[])) u
-              where right(regexp_replace(coalesce(u,''),'[?#].*)
-            or right(regexp_replace(coalesce(m.metadata->>'thumbnail',''),'[?#].*))
+              where right(regexp_replace(coalesce(u,''),'[?#].*$',''),length(p.suffix))=p.suffix)
+            or right(regexp_replace(coalesce(m.metadata->>'thumbnail',''),'[?#].*$',''),length(p.suffix))=p.suffix
+          ))
     );
 $$;
 
