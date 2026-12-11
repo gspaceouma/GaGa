@@ -287,20 +287,17 @@ class AppUpdateRepository @Inject constructor(
     companion object {
         private const val CHECK_INTERVAL_MS = 3 * 60 * 60 * 1000L
         private const val MAX_MANIFEST_BYTES = 32_768
-        const val MANIFEST_URL = "https://oumaga-chat-app.web.app/app-updates/android.json"
+        const val MANIFEST_URL = "https://gagachat.app/app-updates/android.json"
 
         /**
          * Manifest locations in priority order.
          *
-         * The former custom domain has been removed from the product entirely:
-         * it published no A or AAAA record, so a client that tried it answered
-         * "Couldn't reach the update server" for every user on every check.
-         * Firebase Hosting's default domain serves the same `hosting/public`
-         * tree and is the one origin the app trusts. Keeping a dead fallback in
-         * this list only added latency before the real failure surfaced.
+         * gagachat.app is the official primary host. Keep the Firebase web.app
+         * origin second as a temporary fallback for existing installs and shared links.
          */
         val MANIFEST_URLS: List<String> = listOf(
             MANIFEST_URL,
+            "https://oumaga-chat-app.web.app/app-updates/android.json",
         )
         private const val PLAY_PACKAGE = "com.android.vending"
         /**
@@ -311,7 +308,7 @@ class AppUpdateRepository @Inject constructor(
          * dead page. The Firebase Hosting download page is the one install surface
          * that actually exists, so it is the fallback for both channels.
          */
-        private const val PLAY_DESTINATION = "https://oumaga-chat-app.web.app/download"
+        private const val PLAY_DESTINATION = "https://gagachat.app/download"
 
         /**
          * Browser fallback for direct-download installs. This used to be the
@@ -321,7 +318,7 @@ class AppUpdateRepository @Inject constructor(
          * verified artifacts, so a user who cannot use the in-app installer still
          * lands somewhere truthful.
          */
-        private const val APK_DESTINATION = "https://github.com/gspaceouma/GaGa/releases/latest"
+        private const val APK_DESTINATION = "https://gagachat.app/download"
 
         const val REASON_UNREACHABLE = "Couldn't reach the update server. Check your connection and try again."
         const val REASON_INVALID = "The update information could not be verified."
@@ -346,8 +343,9 @@ class AppUpdateRepository @Inject constructor(
          */
         private val ALLOWED_DESTINATIONS = listOf(
             "https://play.google.com/",
+            "https://gagachat.app/",
             "https://oumaga-chat-app.web.app/",
-            "https://github.com/gspaceouma/GaGa/releases/",
+            "https://github.com/gspaceouma/GaGa-Chat/releases/",
         )
 
         /** True when [url] is a first-party destination the UI may hand to a browser. */
