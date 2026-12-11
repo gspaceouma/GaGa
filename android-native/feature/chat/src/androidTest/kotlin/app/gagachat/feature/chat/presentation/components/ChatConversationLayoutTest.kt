@@ -90,6 +90,18 @@ class ChatConversationLayoutTest {
         compose.onNodeWithText("Sample Contact").assertIsDisplayed()
         save("keyboard-input")
     }
+    @Test fun messengerQuickShareActionsStayInlineAndOpenTheFullShareSheet() {
+        render()
+        compose.onNodeWithContentDescription("Open sharing options").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send photos").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Take a photo").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Open sharing options").performClick()
+        compose.onNodeWithText("Share in chat").assertIsDisplayed()
+        compose.onNodeWithText("Live location").assertIsDisplayed()
+        compose.onNodeWithText("Contact card").assertIsDisplayed()
+        compose.onNodeWithText("Plan & organize").assertIsDisplayed()
+    }
+
     @Test fun locationCardIsCompactAndOpensAnInAppMap() {
         render()
         val node = compose.onNodeWithTag("chat-location-card", useUnmergedTree = true)
