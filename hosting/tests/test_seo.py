@@ -228,5 +228,49 @@ class SeoSourceChecks(unittest.TestCase):
                             for m in head.meta))
 
 
+    def test_every_public_page_uses_official_domain_and_current_app_version(self) -> None:
+        for name in PUBLIC_PAGES:
+            with self.subTest(page=name):
+                html = (PUBLIC / name).read_text(encoding="utf-8")
+                self.assertNotIn("oumaga-chat-app.web.app", html)
+                self.assertNotIn("firebaseapp.com", html)
+                app = app_node(read_head(name))
+                self.assertEqual(app["softwareVersion"], "2.11.0")
+                organization = next(
+                    n for n in graph_nodes(read_head(name))
+                    if n.get("@type") == "Organization"
+                )
+                self.assertIn("https://github.com/gspaceouma/GaGa-Chat",
+                              organization.get("sameAs", []))
+
+    def test_download_page_matches_verified_production_manifest(self) -> None:
+        manifest = json.loads(
+            (PUBLIC / "app-updates" / "android.json").read_text(encoding="utf-8")
+        )
+        html = (PUBLIC / "download.html").read_text(encoding="utf-8")
+        self.assertEqual(manifest["latestVersionName"], "2.11.0")
+        self.assertEqual(manifest["latestVersionCode"], 91)
+        self.assertEqual(manifest["channels"]["apk"]["versionCode"], 91)
+        self.assertEqual(
+            manifest["channels"]["apk"]["url"],
+            "https://github.com/gspaceouma/GaGa-Chat/releases/download/"
+            "android-2.11.0-build91/GaGa-2.11.0-release.apk",
+        )
+        self.assertIn(manifest["channels"]["apk"]["sha256"], html)
+        self.assertIn("Version 2.11.0 (build 91)", html)
+        self.assertEqual(manifest["channels"]["play"]["url"], SITE + "/download")
+
+    def test_manifest_and_robots_advertise_only_official_domain(self) -> None:
+        robots = (PUBLIC / "robots.txt").read_text(encoding="utf-8")
+        sitemap = (PUBLIC / "sitemap.xml").read_text(encoding="utf-8")
+        webmanifest = json.loads(
+            (PUBLIC / "site.webmanifest").read_text(encoding="utf-8")
+        )
+        self.assertNotIn("oumaga-chat-app.web.app", robots + sitemap)
+        self.assertIn("https://gagachat.app/sitemap.xml", robots)
+        self.assertIn("gagachat.app", sitemap)
+        self.assertNotIn("wallet and coins", webmanifest["description"].lower())
+
+
 if __name__ == "__main__":
     unittest.main()
