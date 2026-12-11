@@ -6,12 +6,12 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
 /**
- * Authenticated-session metadata for a nearby media transfer.
+ * Authenticated-session metadata contract for a nearby media transfer.
  *
- * This JSON control envelope is sent as its own NearbySecureChannel frame
- * immediately before the GMED manifest. The secure channel authenticates the
- * transport peer; these fields bind the transfer to the same GaGa conversation
- * and stable message ID used by the normal sync pipeline.
+ * The planned session integration sends this JSON control envelope in its own
+ * NearbySecureChannel frame immediately before the GMED manifest. The secure
+ * channel authenticates the transport peer; these fields bind the transfer to
+ * the same GaGa conversation and stable message ID used by the normal sync path.
  */
 @Serializable
 data class NearbyMediaTransferEnvelope(
@@ -74,7 +74,7 @@ object NearbyMediaTransferCodec {
     /** Allow common user media types; reject executable/script and ambiguous types. */
     fun isAllowedMime(value: String): Boolean {
         val mime = value.lowercase().substringBefore(';').trim()
-        return mime.startsWith("image/") && mime in IMAGE_MIMES ||
+        return (mime.startsWith("image/") && mime in IMAGE_MIMES) ||
             mime in VIDEO_MIMES || mime in AUDIO_MIMES ||
             mime in DOCUMENT_MIMES
     }
