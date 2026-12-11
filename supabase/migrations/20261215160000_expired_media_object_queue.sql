@@ -59,3 +59,56 @@ $$;
 
 revoke all on function public.gaga_cleanup_expired_messages() from public,anon,authenticated;
 grant execute on function public.gaga_cleanup_expired_messages() to service_role;
+
+-- Public-schema RPC wrappers keep the private queue schema out of the exposed
+-- PostgREST schema list while allowing only the service-role worker to operate it.
+create or replace function public.gaga_expired_media_queue_batch(p_limit integer default 100)
+returns table(id uuid, storage_url text)
+language sql
+security definer
+set search_path=''
+as $$
+  select q.id,q.storage_url
+  from gaga_private.expired_media_object_queue q
+  where q.deleted_at is null
+  order by q.created_at
+  limit greatest(1,least(coalesce(p_limit,100),500));
+$$;
+revoke all on function public.gaga_expired_media_queue_batch(integer) from public,anon,authenticated;
+grant execute on function public.gaga_expired_media_queue_batch(integer) to service_role;
+
+create or replace function public.gaga_record_expired_media_failure(p_ids uuid[],p_error text)
+returns integer
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare n integer;
+begin
+  update gaga_private.expired_media_object_queue
+  set attempts=attempts+1,last_error=left(coalesce(p_error,'Storage deletion failed'),500)
+  where id=any(coalesce(p_ids,'{}'::uuid[])) and deleted_at is null;
+  get diagnostics n=row_count;
+  return n;
+end;
+$$;
+revoke all on function public.gaga_record_expired_media_failure(uuid[],text) from public,anon,authenticated;
+grant execute on function public.gaga_record_expired_media_failure(uuid[],text) to service_role;
+
+create or replace function public.gaga_mark_expired_media_deleted(p_ids uuid[])
+returns integer
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare n integer;
+begin
+  update gaga_private.expired_media_object_queue
+  set deleted_at=coalesce(deleted_at,now()),last_error=null
+  where id=any(coalesce(p_ids,'{}'::uuid[])) and deleted_at is null;
+  get diagnostics n=row_count;
+  return n;
+end;
+$$;
+revoke all on function public.gaga_mark_expired_media_deleted(uuid[]) from public,anon,authenticated;
+grant execute on function public.gaga_mark_expired_media_deleted(uuid[]) to service_role;
