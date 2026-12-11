@@ -1,6 +1,25 @@
 -- Nearby/offline idempotency and regional compliance enforcement.
 -- Hosted Supabase project fcjgbbmfqdkucfpqjxae is in ap-northeast-2 (Seoul).
 
+-- Trigger functions are implementation details, not client-callable RPC endpoints.
+-- Existing triggers continue to execute after these direct EXECUTE grants are removed.
+do $trigger_privileges$
+begin
+  if to_regprocedure('public.enforce_message_insert_rules()') is not null then
+    execute 'revoke all on function public.enforce_message_insert_rules() from public, anon, authenticated';
+  end if;
+  if to_regprocedure('public.update_chat_last_message()') is not null then
+    execute 'revoke all on function public.update_chat_last_message() from public, anon, authenticated';
+  end if;
+  if to_regprocedure('public.prevent_client_chat_acl_changes()') is not null then
+    execute 'revoke all on function public.prevent_client_chat_acl_changes() from public, anon, authenticated';
+  end if;
+  if to_regprocedure('public.prevent_client_message_boundary_changes()') is not null then
+    execute 'revoke all on function public.prevent_client_message_boundary_changes() from public, anon, authenticated';
+  end if;
+end
+$trigger_privileges$;
+
 -- Same sender/local_id may be retried, but never with a different payload.
 create or replace function public.send_message(
   p_chat_id text, p_content text default '', p_type text default 'text',
