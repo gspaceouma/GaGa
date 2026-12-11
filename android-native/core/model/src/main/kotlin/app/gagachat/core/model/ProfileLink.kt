@@ -16,7 +16,7 @@ object ProfileLink {
      * recognised when parsing either: it never resolved, so no link carrying it
      * could have worked.
      */
-    const val WEB_PREFIX = "https://oumaga-chat-app.web.app/profile/"
+    const val WEB_PREFIX = "https://gagachat.app/profile/"
 
     /** Prefixes recognised as a GaGa profile link, canonical first. */
     val RECOGNISED_PREFIXES: List<String> = listOf(
