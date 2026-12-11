@@ -53,14 +53,13 @@ class AppUpdateVersionTest {
     // ---- Manifest discovery ----
 
     /**
-     * The updater must trust exactly one origin. The former custom domain was
-     * removed from the product after it stopped resolving: keeping it as a
-     * fallback only delayed the real failure on every check.
+     * The updater prefers the restored official domain and keeps the Firebase
+     * hostname as a compatibility fallback for existing installs.
      */
     @Test fun manifestIsServedFromTheSingleCanonicalOrigin() {
-        assertEquals(listOf(AppUpdateRepository.MANIFEST_URL), AppUpdateRepository.MANIFEST_URLS)
+        assertEquals(listOf(AppUpdateRepository.MANIFEST_URL, "https://oumaga-chat-app.web.app/app-updates/android.json"), AppUpdateRepository.MANIFEST_URLS)
         assertEquals(
-            "https://oumaga-chat-app.web.app/app-updates/android.json",
+            "https://gagachat.app/app-updates/android.json",
             AppUpdateRepository.MANIFEST_URL,
         )
     }
@@ -78,7 +77,7 @@ class AppUpdateVersionTest {
     @Test fun apkChannelOverHttpsIsInAppInstallable() {
         val update = update(
             channel = GaGaUpdate.CHANNEL_APK,
-            url = "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
+            url = "https://github.com/gspaceouma/GaGa-Chat/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
         )
         assertTrue(update.isInAppInstallable)
     }
@@ -96,21 +95,21 @@ class AppUpdateVersionTest {
     @Test fun immutableReleaseUrlIsNotAMutableAlias() {
         assertFalse(
             GaGaUpdate.isMutableDownloadAlias(
-                "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
+                "https://github.com/gspaceouma/GaGa-Chat/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
             ),
         )
-        assertFalse(GaGaUpdate.isMutableDownloadAlias("https://github.com/gspaceouma/GaGa/releases/latest"))
+        assertFalse(GaGaUpdate.isMutableDownloadAlias("https://github.com/gspaceouma/GaGa-Chat/releases/latest"))
     }
 
     @Test fun httpsUrlThatIsNotAnApkIsNotInAppInstallable() {
-        val update = update(channel = GaGaUpdate.CHANNEL_APK, url = "https://github.com/gspaceouma/GaGa/releases/latest")
+        val update = update(channel = GaGaUpdate.CHANNEL_APK, url = "https://github.com/gspaceouma/GaGa-Chat/releases/latest")
         assertFalse(update.isInAppInstallable)
     }
 
     @Test fun apkUrlWithQueryStringIsStillInstallable() {
         val update = update(
             channel = GaGaUpdate.CHANNEL_APK,
-            url = "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk?download=1",
+            url = "https://github.com/gspaceouma/GaGa-Chat/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk?download=1",
         )
         assertTrue(update.isInAppInstallable)
     }
@@ -168,10 +167,10 @@ class AppUpdateVersionTest {
     @Test fun githubReleasesPageIsAnAllowedDestination() {
         // Regression: the update screen used to accept only play.google.com and
         // the retired custom domain, so the APK fallback button did nothing at all.
-        assertTrue(AppUpdateRepository.isAllowedDestination("https://github.com/gspaceouma/GaGa/releases/latest"))
+        assertTrue(AppUpdateRepository.isAllowedDestination("https://github.com/gspaceouma/GaGa-Chat/releases/latest"))
         assertTrue(
             AppUpdateRepository.isAllowedDestination(
-                "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
+                "https://github.com/gspaceouma/GaGa-Chat/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
             ),
         )
     }
@@ -188,18 +187,19 @@ class AppUpdateVersionTest {
                 "https://github.com/omarouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk",
             ),
         )
-        assertTrue(AppUpdateRepository.isAllowedDestination("https://github.com/gspaceouma/GaGa/releases/latest"))
+        assertTrue(AppUpdateRepository.isAllowedDestination("https://github.com/gspaceouma/GaGa-Chat/releases/latest"))
     }
 
     @Test fun firstPartyDestinationsAreAllowed() {
         assertTrue(AppUpdateRepository.isAllowedDestination("https://play.google.com/store/apps/details?id=gagachat.app"))
+        assertTrue(AppUpdateRepository.isAllowedDestination("https://gagachat.app/download"))
         assertTrue(AppUpdateRepository.isAllowedDestination("https://oumaga-chat-app.web.app/download"))
     }
 
     @Test fun retiredCustomDomainIsNoLongerAnAllowedDestination() {
         // The custom domain was removed from the product; nothing may hand a
         // browser to it again, even if an old manifest still names it.
-        assertFalse(AppUpdateRepository.isAllowedDestination("https://gagachat.app/download.html"))
+        assertTrue(AppUpdateRepository.isAllowedDestination("https://gagachat.app/download"))
         assertFalse(AppUpdateRepository.isAllowedDestination("https://www.gagachat.app/download.html"))
     }
 
@@ -219,7 +219,7 @@ class AppUpdateVersionTest {
     }
 
     @Test fun retiredCustomDomainIsNoLongerAnAllowedHost() {
-        assertFalse(AppUpdateDownloader.isAllowedHost("gagachat.app"))
+        assertTrue(AppUpdateDownloader.isAllowedHost("gagachat.app"))
         assertFalse(AppUpdateDownloader.isAllowedHost("www.gagachat.app"))
     }
 
@@ -259,7 +259,7 @@ class AppUpdateVersionTest {
 
     private companion object {
         const val APK_URL =
-            "https://github.com/gspaceouma/GaGa/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk"
+            "https://github.com/gspaceouma/GaGa-Chat/releases/download/android-2.9.1-build83/GaGa-2.9.1-release.apk"
     }
 
     private fun update(channel: String, url: String) = GaGaUpdate(
