@@ -66,8 +66,9 @@ data class NetworkSnapshot(
 class GlobalConnectivityManager @Inject constructor(
     @ApplicationContext context: Context,
 ) {
-    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    private val connectivity = requireNotNull(context.getSystemService(ConnectivityManager::class.java))
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun snapshots(): Flow<NetworkSnapshot> = callbackFlow {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
