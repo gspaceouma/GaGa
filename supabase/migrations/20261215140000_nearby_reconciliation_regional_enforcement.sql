@@ -275,7 +275,7 @@ $migration$;
 create or replace function gaga_private.can_read_chat_media(p_bucket text,p_name text)
 returns boolean language sql stable security definer set search_path='' as $$
   with path_info as (
-    select '/object/public/'||p_bucket||'/'||p_name as suffix,
+    select '/'||p_bucket||'/'||p_name as suffix,
       case when split_part(p_name,'/',1) ~* '^[0-9a-f-]{36}$' then split_part(p_name,'/',1)
         when split_part(p_name,'/',1)='messages' and split_part(p_name,'/',2) ~* '^[0-9a-f-]{36}$'
         then split_part(p_name,'/',2) else null end as path_owner
@@ -287,10 +287,1176 @@ returns boolean language sql stable security definer set search_path='' as $$
         cross join path_info p where auth.uid()::text=any(coalesce(c.participants,'{}'::text[]))
           and gaga_private.regional_chat_allowed(m.chat_id,auth.uid())
           and p.path_owner=m.sender_id::text and coalesce(m.destroyed,false)=false
-          and (right(coalesce(m.media_url,''),length(p.suffix))=p.suffix
+          and (right(regexp_replace(coalesce(m.media_url,''),'[?#].*
+            or exists(select 1 from unnest(coalesce(m.media_urls,'{}'::text[])) u
+              where right(regexp_replace(coalesce(u,''),'[?#].*)
+            or right(regexp_replace(coalesce(m.metadata->>'thumbnail',''),'[?#].*))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix
             or exists(select 1 from unnest(coalesce(m.media_urls,'{}'::text[])) u
               where right(coalesce(u,''),length(p.suffix))=p.suffix)
             or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix)
+            or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix
+            or exists(select 1 from unnest(coalesce(m.media_urls,'{}'::text[])) u
+              where right(regexp_replace(coalesce(u,''),'[?#].*)
+            or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix)
+            or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix
+            or exists(select 1 from unnest(coalesce(m.media_urls,'{}'::text[])) u
+              where right(coalesce(u,''),length(p.suffix))=p.suffix)
+            or right(regexp_replace(coalesce(m.metadata->>'thumbnail',''),'[?#].*))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix)
+            or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix
+            or exists(select 1 from unnest(coalesce(m.media_urls,'{}'::text[])) u
+              where right(regexp_replace(coalesce(u,''),'[?#].*)
+            or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix)
+            or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix)
+            or right(regexp_replace(coalesce(m.metadata->>'thumbnail',''),'[?#].*))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix
+            or exists(select 1 from unnest(coalesce(m.media_urls,'{}'::text[])) u
+              where right(regexp_replace(coalesce(u,''),'[?#].*)
+            or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix)
+            or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix
+            or exists(select 1 from unnest(coalesce(m.media_urls,'{}'::text[])) u
+              where right(regexp_replace(coalesce(u,''),'[?#].*)
+            or right(regexp_replace(coalesce(m.metadata->>'thumbnail',''),'[?#].*))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix)
+            or right(coalesce(m.metadata->>'thumbnail',''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix)
+            or right(regexp_replace(coalesce(m.metadata->>'thumbnail',''),'[?#].*))
+    );
+$$;
+
+-- Storage access and push provider are constrained by the same signed policy.
+-- The SELECT guard additionally ties chat-media objects to an authorized conversation
+-- participant (or the object's owner folder); a region-valid account alone is insufficient.
+drop policy if exists storage_regional_policy_guard on storage.objects;
+create policy storage_regional_policy_guard on storage.objects as restrictive for all to authenticated
+  using(gaga_private.regional_current_user_allowed())
+  with check(gaga_private.regional_current_user_allowed());
+drop policy if exists storage_chat_media_read_guard on storage.objects;
+create policy storage_chat_media_read_guard on storage.objects as restrictive for select to authenticated
+  using (
+    bucket_id not in ('chat-media','voice-messages')
+    or gaga_private.can_read_chat_media(bucket_id,name)
+  );
+
+create or replace function gaga_private.regional_push_allowed(p_user uuid,p_provider text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare r text; p gaga_private.regional_compliance_policies%rowtype;
+begin
+  select region_code into r from gaga_private.user_region_assignments where user_id=p_user;
+  if r is null then return true; end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  return found and gaga_private.regional_user_policy_valid(p_user)
+    and p.status='ACTIVE' and p.signature_verified and p.expires_at>now()
+    and upper(coalesce(p.push_provider,''))=upper(p_provider);
+end; $$;
+revoke all on function gaga_private.regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function gaga_private.regional_push_allowed(uuid,text) to service_role;
+create or replace function public.gaga_regional_push_allowed(p_user_id uuid,p_provider text)
+returns boolean language sql stable security definer set search_path='' as $$
+  select gaga_private.regional_push_allowed(p_user_id,p_provider);
+$$;
+revoke all on function public.gaga_regional_push_allowed(uuid,text) from public,anon,authenticated;
+grant execute on function public.gaga_regional_push_allowed(uuid,text) to service_role;
+
+create or replace function public.gaga_get_regional_policy()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=auth.uid(); r text; p gaga_private.regional_compliance_policies%rowtype; d text;
+begin
+  if uid is null or not gaga_private.session_active() then raise exception 'Active session required' using errcode='28000'; end if;
+  select region_code into r from gaga_private.user_region_assignments where user_id=uid;
+  if r is null then return jsonb_build_object('status','UNASSIGNED'); end if;
+  select * into p from gaga_private.regional_compliance_policies where region_code=r;
+  if p.region_code is null then return jsonb_build_object('status','UNCONFIGURED','region_code',r); end if;
+  select deployment_region into d from gaga_private.regional_deployment_registry where singleton=true;
+  return jsonb_build_object('status',p.status,'region_code',r,'policy_version',p.policy_version,
+    'deployment_region',d,'data_residency_region',p.data_residency_region,'storage_region',p.storage_region,
+    'permitted_transfer_regions',to_jsonb(p.permitted_transfer_regions),
+    'cross_border_transfers_allowed',p.cross_border_transfers_allowed,
+    'message_retention_days',p.message_retention_days,'media_retention_days',p.media_retention_days,
+    'push_provider',p.push_provider,'signing_key_id',p.signing_key_id,'policy_signature',p.policy_signature,
+    'signature_verified',p.signature_verified,'issued_at',extract(epoch from p.issued_at)::bigint,
+    'expires_at',extract(epoch from p.expires_at)::bigint,
+    'server_enforced',p.status='ACTIVE' and p.signature_verified and p.expires_at>now() and p.deployment_region=d);
+end; $$;
+revoke all on function public.gaga_get_regional_policy() from public,anon;
+grant execute on function public.gaga_get_regional_policy() to authenticated;
+,''),length(p.suffix))=p.suffix))
     );
 $$;
 
