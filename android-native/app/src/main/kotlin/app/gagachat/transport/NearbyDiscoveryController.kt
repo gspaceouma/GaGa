@@ -29,6 +29,12 @@ import java.util.UUID
 
 /** Platform discovery only. A discovered peer is NOT trusted until the app-level pairing handshake succeeds. */
 class NearbyDiscoveryController(private val context: Context) {
+    companion object {
+        /** Public service identifier only; it is not an authentication secret. */
+        val GAGA_NEARBY_SERVICE_UUID: UUID =
+            UUID.fromString("6d7a2c10-9f43-4b6a-8c31-2e5d7a90b114")
+    }
+
     private val wifiManager = context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
     private val wifiChannel: WifiP2pManager.Channel? = wifiManager?.initialize(context, context.mainLooper, null)
     private val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
