@@ -252,6 +252,8 @@ class SeoSourceChecks(unittest.TestCase):
                 html = (PUBLIC / name).read_text(encoding="utf-8")
                 self.assertNotIn("oumaga-chat-app.web.app", html)
                 self.assertNotIn("firebaseapp.com", html)
+                self.assertNotIn("2.8.20", html)
+                self.assertNotIn("2.10.0", html)
                 app = app_node(read_head(name))
                 self.assertEqual(app["softwareVersion"], "2.11.0")
                 organization = next(
