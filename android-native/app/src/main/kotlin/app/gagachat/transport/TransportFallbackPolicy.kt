@@ -8,6 +8,8 @@ data class TransportAvailability(
     val wifiDirectSupported: Boolean,
     val bluetoothEnabled: Boolean,
     val pairedNearbyPeerAvailable: Boolean = false,
+    /** Defaults to validation-only for existing callers; production supplies the quality-aware value. */
+    val internetUsableForRealtime: Boolean = internetValidated,
 )
 
 data class TransportDecision(
@@ -19,18 +21,18 @@ data class TransportDecision(
 /** Deterministic transport priority and explicit SIM fallback policy. */
 object TransportFallbackPolicy {
     fun choose(availability: TransportAvailability): TransportDecision = when {
-        availability.internetValidated -> TransportDecision(
+        availability.internetUsableForRealtime -> TransportDecision(
             TransportPath.INTERNET, false, "Validated internet connection is available.",
         )
         availability.pairedNearbyPeerAvailable && availability.wifiDirectSupported -> TransportDecision(
-            TransportPath.WIFI_DIRECT, true, "Internet is unavailable; confirm a nearby Wi-Fi Direct peer.",
+            TransportPath.WIFI_DIRECT, true, "Internet is unavailable or below the minimum realtime quality; confirm a nearby Wi-Fi Direct peer.",
         )
         availability.pairedNearbyPeerAvailable && availability.bluetoothEnabled -> TransportDecision(
-            TransportPath.BLUETOOTH, true, "Internet is unavailable; confirm a nearby Bluetooth peer.",
+            TransportPath.BLUETOOTH, true, "Internet is unavailable or below the minimum realtime quality; confirm a nearby Bluetooth peer.",
         )
         else -> TransportDecision(
             TransportPath.UNAVAILABLE, true,
-            "No validated internet or authenticated nearby peer is available. SMS can be offered as a separate user action.",
+            "No usable internet or authenticated nearby peer is available. SMS can be offered as a separate user action.",
         )
     }
 
