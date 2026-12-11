@@ -41,10 +41,10 @@ class NearbyDiscoveryController(private val context: Context) {
     /** BLE advertises only a service UUID; user identity and pairing secrets stay in the QR handshake. */
     fun startBleAdvertising(serviceUuid: UUID, onStarted: () -> Unit, onFailure: (Int) -> Unit) {
         check(hasBluetoothHostPermissions()) { "Bluetooth connect and advertise permissions are required." }
-        val adapter = bluetoothAdapter ?: return onFailure(ADVERTISE_FAILED_INTERNAL_ERROR)
+        val adapter = bluetoothAdapter ?: return onFailure(AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR)
         if (!adapter.isEnabled) return onFailure(ADVERTISE_FAILED_INTERNAL_ERROR)
         check(activeBleAdvertisement == null) { "BLE advertising is already active." }
-        val advertiser = bleAdvertiser ?: return onFailure(ADVERTISE_FAILED_FEATURE_UNSUPPORTED)
+        val advertiser = bleAdvertiser ?: return onFailure(AdvertiseCallback.ADVERTISE_FAILED_FEATURE_UNSUPPORTED)
         val callback = object : AdvertiseCallback() {
             override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
                 onStarted()
@@ -55,19 +55,24 @@ class NearbyDiscoveryController(private val context: Context) {
             }
         }
         activeBleAdvertisement = callback
-        advertiser.startAdvertising(
-            AdvertiseSettings.Builder()
-                .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
-                .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM)
-                .setConnectable(true)
-                .setTimeout(0)
-                .build(),
-            AdvertiseData.Builder()
-                .addServiceUuid(ParcelUuid(serviceUuid))
-                .setIncludeDeviceName(false)
-                .build(),
-            callback,
-        )
+        try {
+            advertiser.startAdvertising(
+                AdvertiseSettings.Builder()
+                    .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+                    .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM)
+                    .setConnectable(true)
+                    .setTimeout(0)
+                    .build(),
+                AdvertiseData.Builder()
+                    .addServiceUuid(ParcelUuid(serviceUuid))
+                    .setIncludeDeviceName(false)
+                    .build(),
+                callback,
+            )
+        } catch (_: SecurityException) {
+            activeBleAdvertisement = null
+            onFailure(AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR)
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -86,10 +91,10 @@ class NearbyDiscoveryController(private val context: Context) {
         onFailure: (Int) -> Unit,
     ) {
         check(hasBluetoothPermissions()) { "Bluetooth scan/connect permissions are required." }
-        val adapter = bluetoothAdapter ?: return onFailure(SCAN_FAILED_INTERNAL_ERROR)
+        val adapter = bluetoothAdapter ?: return onFailure(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
         if (!adapter.isEnabled) return onFailure(SCAN_FAILED_INTERNAL_ERROR)
         check(activeBleScan == null) { "BLE discovery is already active." }
-        val scanner = bleScanner ?: return onFailure(SCAN_FAILED_FEATURE_UNSUPPORTED)
+        val scanner = bleScanner ?: return onFailure(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
         val parcelUuid = ParcelUuid(serviceUuid)
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -106,13 +111,18 @@ class NearbyDiscoveryController(private val context: Context) {
             }
         }
         activeBleScan = callback
-        scanner.startScan(
-            listOf(ScanFilter.Builder().setServiceUuid(parcelUuid).build()),
-            ScanSettings.Builder()
-                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-                .build(),
-            callback,
-        )
+        try {
+            scanner.startScan(
+                listOf(ScanFilter.Builder().setServiceUuid(parcelUuid).build()),
+                ScanSettings.Builder()
+                    .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                    .build(),
+                callback,
+            )
+        } catch (_: SecurityException) {
+            activeBleScan = null
+            onFailure(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
+        }
     }
 
     @SuppressLint("MissingPermission")
