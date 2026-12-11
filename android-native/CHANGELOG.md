@@ -4,6 +4,23 @@ All notable changes to the GaGa Chat native Android app are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.11.0] — versionCode 91
+
+**Production release.** Retry synchronization now queues a fresh durable
+WorkManager sync attempt using its own unique work name and network constraint.
+Firebase `google-services.json` is generated from verified public configuration
+by `ci/prepare.py`, preventing disabled Google Sign-In OAuth client IDs from
+leaking into the build. Settings copy and changelog are aligned with this release.
+The production signing identity remains pinned and unchanged.
+
+### Changed
+- Manual retry synchronization uses a dedicated unique WorkManager job with
+  `REPLACE`, so a tap schedules a fresh attempt rather than being swallowed by
+  an in-flight periodic run.
+- Offline retries defer under a network constraint instead of failing immediately.
+- Release preparation generates Firebase configuration from the verified public
+  configuration rather than relying on a hand-copied file.
+
 ## [2.10.0] — versionCode 90
 
 **Media release. Room moves 12 → 13 with an additive migration only, so every
