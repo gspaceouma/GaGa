@@ -26,9 +26,9 @@ PUBLIC_PAGES = {
     "terms.html": "/terms",
     "delete-account.html": "/delete-account",
 }
-# Both Search Console properties are verified from the same head: the
-# URL-prefix property uses the meta tag, and the older token is retained so the
-# previously verified property is not lost during the domain migration.
+# Preserve the two existing Search Console verification tokens. Their presence
+# in source does not prove current property ownership or domain-property DNS
+# verification; confirm both in Search Console after deployment.
 VERIFICATION = "r1RIACY44uVA1SVD6Cy_-zyFQgcTpwwYgSn-6C9yI1Y"
 LEGACY_VERIFICATION = "nmyW__zH-LC191JoeiIxM8EQbOOrcTYUL8A0nuay7l0"
 VERIFICATION_HTML = "google5c5c7934b5445edd.html"
@@ -93,7 +93,7 @@ def app_node(head: HeadParser) -> dict:
 
 
 class SeoSourceChecks(unittest.TestCase):
-    def test_search_console_verification_in_homepage_head_once(self) -> None:
+    def test_existing_search_console_verification_tokens_are_preserved_once(self) -> None:
         source = (PUBLIC / "index.html").read_text(encoding="utf-8")
         head = read_head("index.html")
         tokens = [m["content"] for m in head.meta
