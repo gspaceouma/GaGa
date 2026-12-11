@@ -87,4 +87,4 @@ A review found that the worker parsed an allowlisted bucket/path but did not req
 - Extracted the Storage URL allowlist parser into `storage_object.ts`, imported by the worker.
 - Added Deno tests for accepted public/signed/authenticated URLs; foreign-origin and credential rejection; bucket/mode/path allowlists; malformed URLs; encoded traversal; and control characters.
 - Added a path-filtered GitHub Actions workflow to type-check and run these tests.
-- These tests have been committed but their new CI run has not yet completed. The staging deployment remains version 2 and still contains the prior inline parser; do not treat the new module as deployed until version 3 is deployed and verified.
+- The first CI attempt exposed a control-character validation bug; it was corrected to use explicit ASCII control-code ranges. The rerun passed type-checking and all four parser test groups (run `48768606083`, job `149926671422`). The staging deployment remains version 2 and still contains the prior inline parser; do not treat the new module as deployed until version 3 is deployed and verified.
