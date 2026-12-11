@@ -305,8 +305,8 @@ class AppUpdateRepository @Inject constructor(
          *
          * GaGa has no Play listing: `play.google.com/store/apps/details?id=gagachat.app`
          * answers 404, so the old destination dropped every Play-channel user on a
-         * dead page. The Firebase Hosting download page is the one install surface
-         * that actually exists, so it is the fallback for both channels.
+         * dead page. The official gagachat.app download page is the supported browser fallback
+         * for both channels.
          */
         private const val PLAY_DESTINATION = "https://gagachat.app/download"
 
@@ -335,8 +335,8 @@ class AppUpdateRepository @Inject constructor(
          * Destinations the update screen is allowed to open in a browser.
          *
          * Kept as one shared predicate because the screen used to re-implement it
-         * and drifted: it accepted only `play.google.com` and the retired custom
-         * domain, so once the direct-download fallback moved to the GitHub
+         * and drifted: it accepted only `play.google.com` and the previous Firebase
+         * hostname, so once the direct-download fallback moved to the GitHub
          * releases page the "Open official download" button silently did
          * nothing for every APK install. A dropped tap is worse than a visible
          * error.
