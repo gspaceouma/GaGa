@@ -11,6 +11,7 @@ This document maps the supplied `gaga-2.11-offline-communication` copy-in packag
 | Internet / nearby / SIM fallback | Existing `TransportFallbackManager` + `TransportFallbackPolicy`; SIM remains a separate explicit system-composer/dialer action through `SimCommunicationLauncher`. |
 | Offline outbox | Existing central `MessageDao`, `sync:outbox`, `sync:workers`, `OfflineSyncManager` and periodic recovery. Do not create the package's second Room database or a parallel worker. |
 | Nearby authentication and encrypted transfer | Existing QR pairing, `NearbySessionRunner`, `NearbySecureChannel` and `NearbyMessageTransport`; only authenticated encrypted nearby text relay is currently supported. |
+| Bluetooth LE | Added GaGa service-UUID advertising/scanning to the existing nearby discovery controller. BLE is discovery only; QR authentication and the existing encrypted RFCOMM session remain the pairing/data path. |
 | Wi-Fi Direct | Existing nearby discovery/session implementation. |
 | Regional policy | Existing `RegionalComplianceConfig` and pinned-key signature verifier; policy activation remains disabled until the issuer private key, production public-key pin and verified policy workflow are provisioned. |
 | FCM token registration | Existing `PushTokenRegistrationWorker` + `PushTokenRegistrar`, writing through the app's authenticated device registration API. Keep this as the single FCM registration path. |
@@ -25,7 +26,7 @@ This document maps the supplied `gaga-2.11-offline-communication` copy-in packag
 
 ## Remaining implementation and acceptance gates
 
-1. Add BLE advertising/GATT or a reviewed BLE discovery-to-RFCOMM handoff; the current nearby transport must not be described as complete BLE pairing merely because Bluetooth discovery exists.
+1. The BLE discovery-to-RFCOMM handoff is now wired: GaGa service UUID advertising/scanning discovers compatible devices, then the existing short-lived QR secret authenticates the encrypted RFCOMM channel. BLE GATT data transport is not implemented; verify BLE discovery and RFCOMM handoff on physical devices.
 2. Supply a reviewed, signed endpoint catalog for each approved region. No regional hostnames are invented here. Until a catalog is supplied and verified, the resolver fails closed and existing production routing remains unchanged.
 3. Provision the regional policy issuer workflow and production public-key pin. Never trust a database `signature_verified` boolean as cryptographic proof.
 4. If HMS is required, supply the Huawei developer app ID, signing certificate fingerprints, SDK configuration and backend provider-registration contract. Otherwise FCM remains the implemented provider.
