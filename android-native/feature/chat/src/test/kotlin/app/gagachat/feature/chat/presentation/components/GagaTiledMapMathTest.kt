@@ -13,6 +13,13 @@ class GagaTiledMapMathTest {
     }
 
     @Test
+    fun tileOffsetsCenterTheSelectedWorldPointInItsTile() {
+        assertEquals(-128.0, mapTileOffsetDp(4, 4.5), 1e-9)
+        assertEquals(128.0, mapTileOffsetDp(5, 4.5), 1e-9)
+        assertEquals(-128.0, mapTileOffsetDp(8, 8.5), 1e-9)
+    }
+
+    @Test
     fun worldCoordinateRoundTripsRepresentativeCoordinate() {
         val originalLatitude = 37.7749
         val originalLongitude = -122.4194
