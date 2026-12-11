@@ -48,7 +48,7 @@ class NearbyDiscoveryController(private val context: Context) {
     fun startBleAdvertising(serviceUuid: UUID, onStarted: () -> Unit, onFailure: (Int) -> Unit) {
         check(hasBluetoothHostPermissions()) { "Bluetooth connect and advertise permissions are required." }
         val adapter = bluetoothAdapter ?: return onFailure(AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR)
-        if (!adapter.isEnabled) return onFailure(ADVERTISE_FAILED_INTERNAL_ERROR)
+        if (!adapter.isEnabled) return onFailure(AdvertiseCallback.ADVERTISE_FAILED_INTERNAL_ERROR)
         check(activeBleAdvertisement == null) { "BLE advertising is already active." }
         val advertiser = bleAdvertiser ?: return onFailure(AdvertiseCallback.ADVERTISE_FAILED_FEATURE_UNSUPPORTED)
         val callback = object : AdvertiseCallback() {
@@ -98,7 +98,7 @@ class NearbyDiscoveryController(private val context: Context) {
     ) {
         check(hasBluetoothPermissions()) { "Bluetooth scan/connect permissions are required." }
         val adapter = bluetoothAdapter ?: return onFailure(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
-        if (!adapter.isEnabled) return onFailure(SCAN_FAILED_INTERNAL_ERROR)
+        if (!adapter.isEnabled) return onFailure(ScanCallback.SCAN_FAILED_INTERNAL_ERROR)
         check(activeBleScan == null) { "BLE discovery is already active." }
         val scanner = bleScanner ?: return onFailure(ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED)
         val parcelUuid = ParcelUuid(serviceUuid)
