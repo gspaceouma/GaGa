@@ -5,7 +5,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, codex/gaga-livekit-call-repair, codex/chatroom-completion-2.8.25, codex/gaga-remediation-2.8.26]
+    branches: [main, production/2.11.0-source, codex/gaga-livekit-call-repair, codex/chatroom-completion-2.8.25, codex/gaga-remediation-2.8.26]
     tags: ['android-*']
   pull_request:
     paths:
@@ -185,7 +185,7 @@ jobs:
       - name: Production release gate (never upload an unsigned build as Play-ready)
         if: always()
         env:
-          GAGA_PRODUCTION_RELEASE: ${{ (github.event_name == 'workflow_dispatch' && inputs.production_release) || startsWith(github.ref, 'refs/tags/android-') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'release/2.11.1-build-92-candidate') }}
+          GAGA_PRODUCTION_RELEASE: ${{ (github.event_name == 'workflow_dispatch' && inputs.production_release) || startsWith(github.ref, 'refs/tags/android-') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'release/2.11.1-build-92-candidate') || (github.event_name == 'push' && github.ref == 'refs/heads/production/2.11.0-source') }}
         run: |
           if [ -f deliverables/GaGa-${GAGA_VERSION}-release-unsigned.apk ] && [ -f deliverables/GaGa-${GAGA_VERSION}-release-unsigned.aab ]; then
             if [ "$GAGA_PRODUCTION_RELEASE" = 'true' ]; then
