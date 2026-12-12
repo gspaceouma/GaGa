@@ -172,8 +172,8 @@ fun GagaTiledMap(
         // Cover the viewport with whole tiles plus a one-tile ring, so a fast
         // fling never exposes the background. The old fixed 3x3 window left
         // blank gutters as soon as the map was taller or wider than 768dp.
-        val halfX = ceil(wPx / (2f * tilePx)).toInt() + 1
-        val halfY = ceil(hPx / (2f * tilePx)).toInt() + 1
+        val halfX = ceil(wPx / (2f * tilePx)).toInt()
+        val halfY = ceil(hPx / (2f * tilePx)).toInt()
 
         // Smooth zoom: scale the layer by the in-flight fraction.
         val layerScale = 2.0.pow(fractional.toDouble()).toFloat()
