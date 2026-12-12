@@ -169,11 +169,13 @@ fun GagaTiledMap(
         val (centerX, centerY) = mapWorld(centerLat, centerLon, zoomLevel)
         val maxTile = 1 shl zoomLevel
 
-        // Cover the viewport with whole tiles plus a one-tile ring, so a fast
-        // fling never exposes the background. The old fixed 3x3 window left
-        // blank gutters as soon as the map was taller or wider than 768dp.
-        val halfX = ceil(wPx / (2f * tilePx)).toInt() + 1
-        val halfY = ceil(hPx / (2f * tilePx)).toInt() + 1
+        // Cover the viewport with the tiles it can actually display plus a compact
+        // one-tile safety margin. Keep the request fan-out bounded: the former
+        // extra ring on both axes could enqueue 49+ raster requests for a single
+        // location preview, leaving visible gaps while the tile server throttled
+        // or queued the rest.
+        val halfX = ceil(wPx / (2f * tilePx)).toInt()
+        val halfY = ceil(hPx / (2f * tilePx)).toInt()
 
         // Smooth zoom: scale the layer by the in-flight fraction.
         val layerScale = 2.0.pow(fractional.toDouble()).toFloat()
